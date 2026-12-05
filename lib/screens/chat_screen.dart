@@ -91,6 +91,7 @@ import '../vox/caption_field.dart';
 import '../vox/image_send_sheet.dart';
 import '../vox/video_send_sheet.dart';
 import '../vox/video_source.dart';
+import '../vox/photo_save.dart';
 import '../vox/voice_message_bubble.dart';
 import '../vox/voice_record_sheet.dart';
 import '../vox/walkie_service.dart';
@@ -2077,6 +2078,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                   copyChatMessageText(context, message.displayText);
                 },
               ),
+              ?voxSavePhotoTile(context, sheetContext, message.displayText),
               ListTile(
                 leading: const Icon(Icons.route),
                 title: Text(context.l10n.chat_path),

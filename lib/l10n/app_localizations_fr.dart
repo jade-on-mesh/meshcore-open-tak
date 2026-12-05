@@ -558,6 +558,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String get voiceMute_unmutedNote => 'Voice unmuted in this channel';
 
   @override
+  String get voxPhoto_save => 'Save photo';
+
+  @override
+  String get voxPhoto_saveEnhanced => 'Save enhanced photo';
+
+  @override
+  String get voxPhoto_saveFailed => 'Couldn\'t save the photo';
+
+  @override
+  String get voxPhoto_enhancedNote =>
+      'AI-enhanced from a mesh photo: details may be invented.';
+
+  @override
   String get vox_adaptiveSpacingTitle => 'Adaptive spacing';
 
   @override

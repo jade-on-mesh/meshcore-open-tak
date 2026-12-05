@@ -15,10 +15,28 @@ Future<bool> saveImagePng(
   ReceivedImageEntry entry, {
   String? shareText,
   Rect? sharePositionOrigin,
-}) async {
+}) {
   final name = entry.synthesized
       ? 'meshcore-ai-reconstructed-${entry.streamId}.png'
       : 'meshcore-${entry.streamId}.png';
+  return savePngFile(
+    png,
+    name: name,
+    shareText: entry.synthesized ? shareText : null,
+    sharePositionOrigin: sharePositionOrigin,
+  );
+}
+
+/// Saves [png] as [name]: a save dialog on desktop, the share sheet elsewhere
+/// (Save Image on iOS; Photos, Files or another app on Android). [shareText]
+/// goes with it where the target takes text. Returns false on failure; a
+/// cancelled dialog or sheet is not one.
+Future<bool> savePngFile(
+  Uint8List png, {
+  required String name,
+  String? shareText,
+  Rect? sharePositionOrigin,
+}) async {
   final file = XFile.fromData(png, mimeType: 'image/png', name: name);
   try {
     if (PlatformInfo.isDesktop) {
@@ -35,7 +53,7 @@ Future<bool> saveImagePng(
       ShareParams(
         files: [file],
         fileNameOverrides: [name],
-        text: entry.synthesized ? shareText : null,
+        text: shareText,
         sharePositionOrigin: sharePositionOrigin,
       ),
     );
