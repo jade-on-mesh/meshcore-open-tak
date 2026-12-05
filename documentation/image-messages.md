@@ -144,6 +144,19 @@ voice restorer** downloaded, Codec2 clips play with the whole voice rebuilt, at
   Windows, unzip it and double-click START.bat). It trains the restorer, and
   the tiny net Wadamesh TAK standalones can use for Brighter voice.
 
+## Saving a Mesh photo (MeshCore Open TAK)
+
+**Save photo** is in a photo message's long-press menu (once it has fully
+arrived) and as the save button in its full-screen viewer. Phones get the share
+sheet (Save Image on iOS; Photos, Files or another app on Android); desktops
+get a save dialog. It saves a PNG at the photo's received size, with its
+caption as the share text.
+
+From the viewer it saves the view on screen. An enhanced view (below) is saved
+as `meshcore-photo-ai-enhanced-….png`, with "AI-enhanced from a mesh photo:
+details may be invented." as its share text, so it never passes for the photo
+as sent; the photo as sent is `meshcore-photo-….png`.
+
 ## Enhance (MeshCore Open TAK)
 
 In the full-screen viewer of a Mesh photo, the sparkle button shows the photo
@@ -163,8 +176,8 @@ open as sent; nothing is downloaded without asking.
   output) fetches v2 on its own. `scripts/models/realesr_to_onnx.py` rebuilds
   the file from the authors' weights without PyTorch, and the **Photo enhancer
   model** workflow publishes it.
-- **What it changes.** Only what the viewer shows. The stored photo, the chat
-  bubble and a forwarded photo stay as received. The enhanced view is labelled
+- **What it changes.** Only what the viewer shows, and what Save saves from
+  it. The stored photo, the chat bubble and a forwarded photo stay as received. The enhanced view is labelled
   "AI-enhanced view: details may be invented": the model sharpens edges and
   textures, and small text, faces and numbers can come out wrong.
 - **How.** ONNX Runtime on the CPU, in 160-pixel tiles with 32 pixels of

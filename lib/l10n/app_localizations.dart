@@ -1069,6 +1069,30 @@ abstract class AppLocalizations {
   /// **'Voice unmuted in this channel'**
   String get voiceMute_unmutedNote;
 
+  /// No description provided for @voxPhoto_save.
+  ///
+  /// In en, this message translates to:
+  /// **'Save photo'**
+  String get voxPhoto_save;
+
+  /// No description provided for @voxPhoto_saveEnhanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Save enhanced photo'**
+  String get voxPhoto_saveEnhanced;
+
+  /// No description provided for @voxPhoto_saveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the photo'**
+  String get voxPhoto_saveFailed;
+
+  /// No description provided for @voxPhoto_enhancedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'AI-enhanced from a mesh photo: details may be invented.'**
+  String get voxPhoto_enhancedNote;
+
   /// No description provided for @vox_adaptiveSpacingTitle.
   ///
   /// In en, this message translates to:

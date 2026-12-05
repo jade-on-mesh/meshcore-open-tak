@@ -111,6 +111,7 @@ import '../vox/caption_field.dart';
 import '../vox/image_send_sheet.dart';
 import '../vox/video_send_sheet.dart';
 import '../vox/video_source.dart';
+import '../vox/photo_save.dart';
 import '../vox/voice_message_bubble.dart';
 import '../vox/voice_record_sheet.dart';
 import '../vox/voice_service.dart';
@@ -4594,6 +4595,7 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
                   copyChatMessageText(context, _copyText(message));
                 },
               ),
+              ?voxSavePhotoTile(context, sheetContext, message.displayText),
               ListTile(
                 leading: const Icon(Icons.checklist),
                 title: Text(context.l10n.chat_selectMessages),
