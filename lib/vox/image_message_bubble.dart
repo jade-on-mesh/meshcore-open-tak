@@ -7,8 +7,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n.dart';
 import '../models/contact.dart';
 import 'av1_ffi.dart';
+import 'photo_save.dart';
 import 'voice_message_bubble.dart' show showVoxVoiceLog, VoxCaption;
 import 'voice_service.dart';
 import 'voice_wire.dart';
@@ -178,6 +180,7 @@ class _VoxImageMessageContentState extends State<VoxImageMessageContent> {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => _VoxImageViewer(
+            envelope: widget.envelope,
             image: _image!,
             autoEnhance: voxPhotoIsSharp(widget.envelope.totalPackets),
           ),
@@ -370,12 +373,17 @@ class _VoxImageMessageContentState extends State<VoxImageMessageContent> {
 }
 
 class _VoxImageViewer extends StatefulWidget {
+  final VoxVoiceEnvelope envelope;
   final ui.Image image;
 
   /// Show it enhanced straight away (a Sharp or Super Sharp photo), when the
   /// model is already on the device. Otherwise it opens as sent.
   final bool autoEnhance;
-  const _VoxImageViewer({required this.image, this.autoEnhance = false});
+  const _VoxImageViewer({
+    required this.envelope,
+    required this.image,
+    this.autoEnhance = false,
+  });
 
   @override
   State<_VoxImageViewer> createState() => _VoxImageViewerState();
@@ -388,6 +396,7 @@ class _VoxImageViewerState extends State<_VoxImageViewer> {
   ui.Image? _enhanced;
   bool _showEnhanced = false;
   bool _working = false;
+  bool _saving = false;
   double _progress = 0;
 
   bool get _canEnhance =>
@@ -491,6 +500,22 @@ class _VoxImageViewerState extends State<_VoxImageViewer> {
     }
   }
 
+  /// Saves the view on screen: as sent, or the enhanced one, named as such.
+  Future<void> _save(
+    BuildContext buttonContext,
+    ui.Image shown,
+    bool enhanced,
+  ) async {
+    setState(() => _saving = true);
+    await saveVoxPhoto(
+      buttonContext,
+      widget.envelope,
+      image: shown,
+      enhanced: enhanced,
+    );
+    if (mounted) setState(() => _saving = false);
+  }
+
   void _say(String text) {
     ScaffoldMessenger.maybeOf(
       context,
@@ -514,6 +539,20 @@ class _VoxImageViewerState extends State<_VoxImageViewer> {
               : '${shown.width} × ${shown.height} as sent',
         ),
         actions: [
+          Builder(
+            builder: (buttonContext) => IconButton(
+              tooltip: enhanced
+                  ? context.l10n.voxPhoto_saveEnhanced
+                  : context.l10n.voxPhoto_save,
+              onPressed: _working || _saving
+                  ? null
+                  : () => _save(buttonContext, shown, enhanced),
+              // White on the black bar in either theme, dimmed while busy.
+              color: Colors.white,
+              disabledColor: Colors.white38,
+              icon: const Icon(Icons.save_alt),
+            ),
+          ),
           if (_canEnhance)
             IconButton(
               tooltip: enhanced ? 'Show as sent' : 'Enhance (AI)',
