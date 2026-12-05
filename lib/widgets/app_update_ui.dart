@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
 import '../screens/backup_restore_screen.dart';
 import '../services/app_update_service.dart';
@@ -136,6 +137,20 @@ class _BannerCard extends StatelessWidget {
   }
 }
 
+/// The last failure in words people can act on: no connection and timeouts
+/// get a plain sentence, GitHub's own errors and the rest their detail.
+String appUpdateFailureReason(AppLocalizations l10n, AppUpdateService updates) {
+  switch (updates.errorKind) {
+    case AppUpdateErrorKind.offline:
+      return l10n.appUpdate_reasonOffline;
+    case AppUpdateErrorKind.timeout:
+      return l10n.appUpdate_reasonTimeout;
+    case AppUpdateErrorKind.github:
+    case AppUpdateErrorKind.other:
+      return updates.error ?? '';
+  }
+}
+
 Future<void> showAppUpdateDialog(BuildContext context) async {
   if (_dialogOpen.value) return;
   _dialogOpen.value = true;
@@ -202,6 +217,9 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
           headline = l10n.appUpdate_checking;
         } else if (newer != null) {
           headline = l10n.appUpdate_available(newer.version, newer.build);
+        } else if (_updates.checkFailed) {
+          // Not "latest": a failed check can't say so, and there may be one.
+          headline = l10n.appUpdate_checkFailedHeadline;
         } else if (latest != null) {
           headline = l10n.appUpdate_upToDate;
         } else {
@@ -292,8 +310,11 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
                   const SizedBox(height: 12),
                   Text(
                     _updates.failedStep == AppUpdateStatus.idle
-                        ? l10n.appUpdate_checkFailed(_updates.error!)
-                        : l10n.appUpdate_installFailed(_updates.error!),
+                        // The headline already says the check failed.
+                        ? appUpdateFailureReason(l10n, _updates)
+                        : l10n.appUpdate_installFailed(
+                            appUpdateFailureReason(l10n, _updates),
+                          ),
                     style: errorStyle,
                   ),
                 ],

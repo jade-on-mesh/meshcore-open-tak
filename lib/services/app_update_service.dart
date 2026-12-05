@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:convert/convert.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -131,6 +132,41 @@ enum AppUpdateStatus {
   error,
 }
 
+/// Why the last check or download failed, for a message people can act on.
+enum AppUpdateErrorKind {
+  /// GitHub couldn't be reached at all: no connection, or no DNS answer.
+  offline,
+
+  /// GitHub was reached but didn't answer in time.
+  timeout,
+
+  /// GitHub answered with an error.
+  github,
+
+  /// Anything else; [AppUpdateService.error] has the detail.
+  other,
+}
+
+/// What kind of failure [e] is.
+AppUpdateErrorKind appUpdateErrorKind(Object e) {
+  if (e is TimeoutException) return AppUpdateErrorKind.timeout;
+  if (e is SocketException) return AppUpdateErrorKind.offline;
+  if (e is HttpException && e.message.startsWith('GitHub answered')) {
+    return AppUpdateErrorKind.github;
+  }
+  final text = '$e';
+  if (e is http.ClientException &&
+      (text.contains('SocketException') ||
+          text.contains('host lookup') ||
+          text.contains('Network is unreachable') ||
+          text.contains('Connection refused') ||
+          text.contains('Connection reset') ||
+          text.contains('Connection closed'))) {
+    return AppUpdateErrorKind.offline;
+  }
+  return AppUpdateErrorKind.other;
+}
+
 /// Checks the GitHub "Latest build" release for a newer build, downloads this
 /// platform's file and installs it:
 ///
@@ -172,8 +208,16 @@ class AppUpdateService extends ChangeNotifier {
   int _installedBuild = 0;
   double? _progress;
   String? _error;
+  AppUpdateErrorKind _errorKind = AppUpdateErrorKind.other;
   AppUpdateStatus _failedStep = AppUpdateStatus.idle;
   Timer? _timer;
+
+  /// An automatic check that couldn't reach GitHub tries again every
+  /// [_offlineRetry], and as soon as the connection comes back, rather than
+  /// waiting [_checkEvery] with the update unseen.
+  static const _offlineRetry = Duration(minutes: 10);
+  Timer? _retryTimer;
+  StreamSubscription<List<ConnectivityResult>>? _connectivity;
   bool _started = false;
 
   /// CI replaces the release's files one by one, a few minutes per build: a
@@ -223,6 +267,13 @@ class AppUpdateService extends ChangeNotifier {
   /// The reason of the last failure, untranslated.
   String? get error => _error;
 
+  /// What kind of failure the last one was.
+  AppUpdateErrorKind get errorKind => _errorKind;
+
+  /// The last check failed: what's known of the latest build may be old.
+  bool get checkFailed =>
+      _status == AppUpdateStatus.error && _failedStep == AppUpdateStatus.idle;
+
   /// What failed: [AppUpdateStatus.idle] for a check,
   /// [AppUpdateStatus.available] for a download or install.
   AppUpdateStatus get failedStep => _failedStep;
@@ -271,7 +322,21 @@ class AppUpdateService extends ChangeNotifier {
         DateTime.now().millisecondsSinceEpoch - last >
         _checkEvery.inMilliseconds;
     if (autoCheck && due) unawaited(check());
+    try {
+      _connectivity = Connectivity().onConnectivityChanged.listen((results) {
+        final online = results.any((r) => r != ConnectivityResult.none);
+        if (online && autoCheck && checkFailed && _offline) {
+          _retryTimer?.cancel();
+          // Give the new connection a moment to get its DNS.
+          _retryTimer = Timer(const Duration(seconds: 5), check);
+        }
+      });
+    } catch (_) {}
   }
+
+  bool get _offline =>
+      _errorKind == AppUpdateErrorKind.offline ||
+      _errorKind == AppUpdateErrorKind.timeout;
 
   Future<void> setAutoCheck(bool on) async {
     await _prefs?.setBool(_prefAuto, on);
@@ -292,6 +357,7 @@ class AppUpdateService extends ChangeNotifier {
         _status == AppUpdateStatus.downloading) {
       return;
     }
+    _retryTimer?.cancel();
     _set(AppUpdateStatus.checking);
     try {
       final latest = await _fetchLatest();
@@ -315,7 +381,10 @@ class AppUpdateService extends ChangeNotifier {
       _latest = latest;
       _set(newer ? AppUpdateStatus.available : AppUpdateStatus.upToDate);
     } catch (e) {
-      _fail(AppUpdateStatus.idle, '$e');
+      _fail(AppUpdateStatus.idle, '$e', appUpdateErrorKind(e));
+      if (autoCheck && !isLocalBuild && _offline) {
+        _retryTimer = Timer(_offlineRetry, check);
+      }
     }
   }
 
@@ -402,6 +471,7 @@ class AppUpdateService extends ChangeNotifier {
       _fail(
         AppUpdateStatus.available,
         '${e is PlatformException ? e.message : e}',
+        appUpdateErrorKind(e),
       );
       rethrow;
     }
@@ -516,6 +586,7 @@ class AppUpdateService extends ChangeNotifier {
       _fail(
         AppUpdateStatus.available,
         '${e is PlatformException ? e.message : e}',
+        appUpdateErrorKind(e),
       );
     }
   }
@@ -624,9 +695,14 @@ class AppUpdateService extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _fail(AppUpdateStatus step, String message) {
+  void _fail(
+    AppUpdateStatus step,
+    String message, [
+    AppUpdateErrorKind kind = AppUpdateErrorKind.other,
+  ]) {
     _failedStep = step;
     _error = message;
+    _errorKind = kind;
     _status = AppUpdateStatus.error;
     notifyListeners();
   }
@@ -635,6 +711,8 @@ class AppUpdateService extends ChangeNotifier {
   void dispose() {
     _timer?.cancel();
     _publishTimer?.cancel();
+    _retryTimer?.cancel();
+    _connectivity?.cancel();
     super.dispose();
   }
 }

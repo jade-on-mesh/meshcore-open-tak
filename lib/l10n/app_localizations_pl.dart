@@ -8866,6 +8866,15 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get appUpdate_checkFailedHeadline => 'Couldn\'t check for updates';
+
+  @override
+  String get appUpdate_reasonOffline => 'GitHub couldn\'t be reached. Check that this device is online, then tap Check now.';
+
+  @override
+  String get appUpdate_reasonTimeout => 'GitHub didn\'t answer in time. Try again in a few minutes.';
+
+  @override
   String appUpdate_installFailed(String reason) {
     return 'Update didn\'t install: $reason';
   }
