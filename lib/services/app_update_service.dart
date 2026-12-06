@@ -5,8 +5,8 @@ import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:convert/convert.dart';
 import 'package:crypto/crypto.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
@@ -217,6 +217,8 @@ class AppUpdateService extends ChangeNotifier {
   /// waiting [_checkEvery] with the update unseen.
   static const _offlineRetry = Duration(minutes: 10);
   Timer? _retryTimer;
+  AppLifecycleListener? _lifecycle;
+  bool _deferred = false; // an automatic check waits for the app to come back
   StreamSubscription<List<ConnectivityResult>>? _connectivity;
   bool _started = false;
 
@@ -314,24 +316,54 @@ class AppUpdateService extends ChangeNotifier {
     }
     notifyListeners();
     if (isLocalBuild) return; // a developer build: check only by hand
-    _timer = Timer.periodic(_checkEvery, (_) {
-      if (autoCheck) check();
-    });
-    final last = _prefs?.getInt(_prefLastCheck) ?? 0;
-    final due =
-        DateTime.now().millisecondsSinceEpoch - last >
-        _checkEvery.inMilliseconds;
-    if (autoCheck && due) unawaited(check());
+    _timer = Timer.periodic(_checkEvery, (_) => _autoCheck());
+    if (_due) _autoCheck();
     try {
       _connectivity = Connectivity().onConnectivityChanged.listen((results) {
         final online = results.any((r) => r != ConnectivityResult.none);
-        if (online && autoCheck && checkFailed && _offline) {
+        if (online && checkFailed && _offline) {
           _retryTimer?.cancel();
           // Give the new connection a moment to get its DNS.
-          _retryTimer = Timer(const Duration(seconds: 5), check);
+          _retryTimer = Timer(const Duration(seconds: 5), _autoCheck);
         }
       });
     } catch (_) {}
+    try {
+      _lifecycle = AppLifecycleListener(
+        onResume: () {
+          if (_deferred || _due) {
+            _deferred = false;
+            _autoCheck();
+          }
+        },
+      );
+    } catch (_) {}
+  }
+
+  /// A check is due: none has succeeded for [_checkEvery].
+  bool get _due {
+    final last = _prefs?.getInt(_prefLastCheck) ?? 0;
+    return DateTime.now().millisecondsSinceEpoch - last >
+        _checkEvery.inMilliseconds;
+  }
+
+  /// An automatic check, skipped in the background on phones: Android cuts a
+  /// background app off the network (Doze, Data Saver, background data off),
+  /// which reads as "Failed host lookup … No address associated with
+  /// hostname" and showed as a failed check when the app was next opened. It
+  /// runs on the next resume instead.
+  void _autoCheck() {
+    if (!autoCheck || isLocalBuild) return;
+    final state = WidgetsBinding.instance.lifecycleState;
+    final background =
+        (PlatformInfo.isAndroid || PlatformInfo.isIOS) &&
+        state != null &&
+        state != AppLifecycleState.resumed;
+    if (background) {
+      _deferred = true;
+      return;
+    }
+    unawaited(check());
   }
 
   bool get _offline =>
@@ -382,9 +414,7 @@ class AppUpdateService extends ChangeNotifier {
       _set(newer ? AppUpdateStatus.available : AppUpdateStatus.upToDate);
     } catch (e) {
       _fail(AppUpdateStatus.idle, '$e', appUpdateErrorKind(e));
-      if (autoCheck && !isLocalBuild && _offline) {
-        _retryTimer = Timer(_offlineRetry, check);
-      }
+      if (_offline) _retryTimer = Timer(_offlineRetry, _autoCheck);
     }
   }
 
@@ -713,6 +743,7 @@ class AppUpdateService extends ChangeNotifier {
     _publishTimer?.cancel();
     _retryTimer?.cancel();
     _connectivity?.cancel();
+    _lifecycle?.dispose();
     super.dispose();
   }
 }
