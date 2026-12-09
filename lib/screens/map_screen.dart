@@ -38,6 +38,7 @@ import '../utils/contact_search.dart';
 import '../utils/radio_guard.dart';
 import '../utils/battery_utils.dart';
 import '../widgets/chat_send_pipeline.dart';
+import 'contacts_screen.dart' show confirmRemoveContact;
 import '../widgets/connect_sheet.dart';
 import '../widgets/app_update_ui.dart';
 import '../widgets/map_poi_cluster.dart';

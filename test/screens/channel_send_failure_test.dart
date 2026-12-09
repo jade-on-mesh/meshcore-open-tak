@@ -161,6 +161,7 @@ class _UnconfirmedChannelSendConnector extends MeshCoreConnector {
     String? channelSendQueueId,
     bool expectsGenericAck = false,
     bool waitForGenericAck = false,
+    Object? replyTag,
   }) async {
     if (data.isNotEmpty && data[0] == cmdSendChannelTxtMsg) {
       channelTextFrames++;
@@ -171,6 +172,7 @@ class _UnconfirmedChannelSendConnector extends MeshCoreConnector {
       channelSendQueueId: channelSendQueueId,
       expectsGenericAck: expectsGenericAck,
       waitForGenericAck: waitForGenericAck,
+      replyTag: replyTag,
     );
   }
 }

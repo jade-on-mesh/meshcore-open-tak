@@ -891,6 +891,7 @@ class MeshCoreConnector extends ChangeNotifier {
   MeshCoreConnectionState get state => _state;
   BluetoothDevice? get device => _device;
   String? get deviceId => _deviceId;
+  String get deviceIdLabel => _deviceId ?? 'Unknown';
 
   /// Stable per-radio key for transport-agnostic per-device settings such as
   /// battery chemistry. On BLE this is the existing remoteId (so previously

@@ -192,6 +192,7 @@ class _FakeRadio extends MeshCoreConnector {
     String? channelSendQueueId,
     bool expectsGenericAck = false,
     bool waitForGenericAck = false,
+    Object? replyTag,
   }) async => sent.add(data.first);
 }
 

@@ -7,7 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../helpers/coordinate_parser.dart';
-import '../helpers/hashtag_parser.dart';
+import '../helpers/hashtag_parser.dart' hide HashtagLinkifier;
 import '../helpers/snack_bar_builder.dart';
 import '../services/alert_words_service.dart';
 import '../services/app_settings_service.dart';

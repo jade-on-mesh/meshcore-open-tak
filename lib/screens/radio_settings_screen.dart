@@ -10,7 +10,6 @@ import '../models/radio_settings.dart';
 import '../services/app_debug_log_service.dart';
 import '../services/media_mesh.dart';
 import '../storage/off_grid_repeat_store.dart';
-import '../utils/radio_guard.dart';
 import '../theme/mesh_theme.dart';
 import '../theme/theme_icons.dart';
 import '../widgets/mesh_ui.dart';

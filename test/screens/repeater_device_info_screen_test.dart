@@ -47,10 +47,14 @@ class _FakeRadio extends MeshCoreConnector {
     String? channelSendQueueId,
     bool expectsGenericAck = false,
     bool waitForGenericAck = false,
+    Object? replyTag,
   }) async => sent.add(data);
 
   @override
-  Future<PathSelection> preparePathForContactSend(Contact contact) async =>
+  Future<PathSelection> preparePathForContactSend(
+    Contact contact, {
+    PathSelection? explicitSelection,
+  }) async =>
       const PathSelection(pathBytes: [], hopCount: 0, useFlood: false);
 
   @override
@@ -60,6 +64,7 @@ class _FakeRadio extends MeshCoreConnector {
     required String text,
     required int timestampSeconds,
     int attempt = 0,
+    void Function()? onPacketSent,
   }) {}
 
   @override
