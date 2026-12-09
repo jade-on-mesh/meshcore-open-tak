@@ -17,6 +17,7 @@ import '../l10n/app_localizations.dart';
 import '../l10n/locale_tag.dart';
 import '../models/app_settings.dart';
 import '../storage/prefs_manager.dart';
+import '../utils/app_logger.dart';
 import '../utils/platform_info.dart';
 import 'notification_reply.dart';
 import 'received_image_store.dart' show ReceivedImageRef;
@@ -205,6 +206,11 @@ class NotificationService {
       try {
         final launch = await _notifications.getNotificationAppLaunchDetails();
         final response = launch?.notificationResponse;
+        appLogger.info(
+          'Launch details: fromNotification=${launch?.didNotificationLaunchApp} '
+          'payload=${response?.payload}',
+          tag: 'Notification',
+        );
         if (launch?.didNotificationLaunchApp == true && response != null) {
           _onNotificationTapped(response);
         }
@@ -879,6 +885,11 @@ class NotificationService {
 
   void _onNotificationTapped(NotificationResponse response) {
     final payload = response.payload;
+    appLogger.info(
+      'Tapped: type=${response.notificationResponseType.name} '
+      'action=${response.actionId} payload=$payload',
+      tag: 'Notification',
+    );
     // Action buttons (reply, mark read, mute) are handled elsewhere; only a
     // tap on the notification body should open the conversation. Use the
     // response type, not actionId: the Windows plugin fills actionId with the

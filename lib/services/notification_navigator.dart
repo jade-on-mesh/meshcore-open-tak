@@ -4,6 +4,7 @@ import '../connector/meshcore_connector.dart';
 import '../connector/meshcore_protocol.dart';
 import '../screens/channel_chat_screen.dart';
 import '../screens/chat_screen.dart';
+import '../utils/app_logger.dart';
 import 'notification_reply.dart';
 import 'notification_service.dart';
 
@@ -60,6 +61,7 @@ class NotificationNavigator {
     final payload = _waiting;
     if (payload == null) return _stopWaiting();
     if (DateTime.now().difference(_waitingSince!) > _waitForRadio) {
+      _log('gave up waiting for the radio: $payload');
       _waiting = null;
       return _stopWaiting();
     }
@@ -67,6 +69,10 @@ class NotificationNavigator {
     // Offline the last radio's saved chats still open (read-only).
     if (navigator == null || !connector.hasRadioData) {
       if (!_listening) {
+        _log(
+          'waiting: navigator=${navigator != null} '
+          'radioData=${connector.hasRadioData}',
+        );
         _listening = true;
         connector.addListener(_tryOpen);
       }
@@ -85,12 +91,15 @@ class NotificationNavigator {
     final value = payload.substring(sep + 1);
 
     if (kind == 'message') {
-      if (connector.activeContactKey == value) return;
+      if (connector.activeContactKey == value) {
+        return _log('chat already open: $payload');
+      }
       final contact = connector.getContactByPubKeyHex(value);
       if (contact == null ||
           (contact.type != advTypeChat && contact.type != advTypeRoom)) {
-        return;
+        return _log('no chat contact for $payload');
       }
+      _log('opening chat: $payload');
       final unread = connector.getUnreadCountForContactKey(value);
       connector.markContactRead(value);
       navigator.push(
@@ -101,10 +110,11 @@ class NotificationNavigator {
       );
     } else if (kind == 'channel') {
       final parsed = parseChannelNotificationPayload(value);
-      if (parsed == null) return;
+      if (parsed == null) return _log('bad channel payload: $payload');
       final index = parsed.index;
       final messageId = parsed.messageId;
       if (connector.activeChannelIndex == index) {
+        _log('channel already open, jumping: $payload');
         if (messageId != null) {
           channelJump.value = (index: index, messageId: messageId);
         }
@@ -113,7 +123,8 @@ class NotificationNavigator {
       final channel = connector.channels
           .where((c) => c.index == index)
           .firstOrNull;
-      if (channel == null) return;
+      if (channel == null) return _log('no channel for $payload');
+      _log('opening channel: $payload');
       final unread = connector.getUnreadCountForChannelIndex(index);
       connector.markChannelRead(index);
       navigator.push(
@@ -127,6 +138,9 @@ class NotificationNavigator {
       );
     }
   }
+
+  // In the app debug log (Settings), to see why a tap didn't open a chat.
+  void _log(String message) => appLogger.info(message, tag: 'Notification');
 
   void _stopWaiting() {
     if (!_listening) return;
