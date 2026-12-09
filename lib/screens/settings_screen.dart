@@ -280,6 +280,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 )
                               : updates.status == AppUpdateStatus.checking
                               ? l10n.appUpdate_checking
+                              : updates.checkFailed
+                              ? l10n.appUpdate_checkFailedHeadline
                               : latest != null
                               ? l10n.appUpdate_upToDate
                               : l10n.appUpdate_notChecked,

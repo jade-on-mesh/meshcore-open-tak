@@ -14674,6 +14674,24 @@ abstract class AppLocalizations {
   /// **'Couldn\'t check for updates: {reason}'**
   String appUpdate_checkFailed(String reason);
 
+  /// No description provided for @appUpdate_checkFailedHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check for updates'**
+  String get appUpdate_checkFailedHeadline;
+
+  /// No description provided for @appUpdate_reasonOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub couldn\'t be reached. Check that this device is online, then tap Check now.'**
+  String get appUpdate_reasonOffline;
+
+  /// No description provided for @appUpdate_reasonTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub didn\'t answer in time. Try again in a few minutes.'**
+  String get appUpdate_reasonTimeout;
+
   /// No description provided for @appUpdate_installFailed.
   ///
   /// In en, this message translates to:
