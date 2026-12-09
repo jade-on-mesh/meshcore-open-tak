@@ -65,14 +65,18 @@ class ReactionHelper {
       final msg = messages[i];
       if (shouldSkip(msg)) continue;
 
-      final msgHash = hashFunc(
-        getTimestampSecs(msg),
-        getSenderName(msg),
-        reactionInfo.hashType == HashType.mc1 && getWireText != null
-            ? getWireText(msg)
-            : getMessageText(msg),
-      );
-      if (msgHash == targetHash) {
+      final ts = getTimestampSecs(msg);
+      final sender = getSenderName(msg);
+      final shown = getMessageText(msg);
+      // MeshCore One: the text as sent first; the shown text too, in case
+      // a client hashes it without the reply prefix.
+      final wire = reactionInfo.hashType == HashType.mc1 && getWireText != null
+          ? getWireText(msg)
+          : shown;
+      final matches =
+          hashFunc(ts, sender, wire) == targetHash ||
+          (wire != shown && hashFunc(ts, sender, shown) == targetHash);
+      if (matches) {
         final currentReactions = Map<String, List<String?>>.from(
           getReactions(msg),
         );
