@@ -793,7 +793,7 @@ void main() {
         expect(info.targetHash, equals(otherUserHash));
       });
     });
-  
+
     test('a MeshCore One reaction finds a reply by its text as sent', () {
       // rfm0n replied "@[Jade T1000] I think you're right." The app shows it
       // without the prefix; MeshCore One hashes the text as it was sent.
@@ -823,10 +823,11 @@ void main() {
         getMessageText: (m) => m.sentText,
         getWireText: (m) => m.wireText,
         getReactions: (m) => m.reactions,
-        updateMessage: (i, r) => messages[i] = messages[i].copyWith(reactions: r),
+        updateMessage: (i, r) =>
+            messages[i] = messages[i].copyWith(reactions: r),
       );
       expect(found, isTrue);
       expect(messages.single.reactions['\u{1F4AF}'], isNotEmpty);
     });
-});
+  });
 }
