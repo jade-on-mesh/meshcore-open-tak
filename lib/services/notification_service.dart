@@ -16,8 +16,10 @@ import '../helpers/reaction_helper.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/locale_tag.dart';
 import '../models/app_settings.dart';
+import 'mcoimg/mcoimg_transport.dart';
 import '../storage/prefs_manager.dart';
 import '../utils/platform_info.dart';
+import '../utils/web_app_badge.dart';
 import 'notification_reply.dart';
 import 'received_image_store.dart' show ReceivedImageRef;
 
@@ -188,6 +190,19 @@ class NotificationService {
     }
 
     try {
+      final webPlugin = _webPlugin;
+      if (webPlugin != null) {
+        // Web: the plugin answers false when the browser has no Notification
+        // API or no service worker; nothing is shown then.
+        _webSupported =
+            await webPlugin.initialize(
+              onDidReceiveNotificationResponse: _onWebNotificationResponse,
+            ) ==
+            true;
+        _webPermissionChanges.value = webPermission;
+        _isInitialized = true;
+        return;
+      }
       await _notifications.initialize(
         settings: initSettings,
         onDidReceiveNotificationResponse: _onNotificationTapped,
@@ -233,6 +248,17 @@ class NotificationService {
     _replyPort = port;
   }
 
+  // Web: actions arrive here, as there is no background isolate; with no tab
+  // open they are not applied.
+  void _onWebNotificationResponse(NotificationResponse response) {
+    if (response.notificationResponseType ==
+        NotificationResponseType.selectedNotificationAction) {
+      _dispatchAction(actionId: response.actionId, payload: response.payload);
+    } else {
+      _onNotificationTapped(response);
+    }
+  }
+
   void _dispatchAction({
     required String? actionId,
     required String? payload,
@@ -263,8 +289,7 @@ class NotificationService {
   }
 
   // Cached "are we allowed to post notifications" result. Null = not yet
-  // determined. Avoids calling _notifications.show() when it would only throw
-  // "You must request notifications permissions first" (every web build).
+  // determined. Avoids calling _notifications.show() when it would only throw.
   // Denials are never cached so a later grant in system settings is picked up
   // without restarting the app, and [hasNotificationPermission] refreshes or
   // clears [_canNotify] whenever live OS permission is checked.
@@ -278,6 +303,34 @@ class NotificationService {
   Future<bool> Function()? permissionRequesterForTest;
 
   @visibleForTesting
+  WebFlutterLocalNotificationsPlugin? webPluginForTest;
+
+  @visibleForTesting
+  Future<void> Function(int)? webAppBadgeForTest;
+
+  /// Null on native platforms, so web branches never run there.
+  WebFlutterLocalNotificationsPlugin? get _webPlugin =>
+      webPluginForTest ?? _resolvePlugin<WebFlutterLocalNotificationsPlugin>();
+
+  bool _webSupported = false;
+
+  /// False only on web, in a browser that cannot show notifications.
+  bool get isSupported => _webPlugin == null || _webSupported;
+
+  /// The browser's notification permission on web; null on native platforms
+  /// and in a browser that cannot show notifications.
+  WebNotificationPermission? get webPermission =>
+      _webSupported ? _webPlugin?.permissionStatus : null;
+
+  final ValueNotifier<WebNotificationPermission?> _webPermissionChanges =
+      ValueNotifier(null);
+
+  /// [webPermission] as last read or asked for, so widgets can follow a
+  /// change made on another screen. Always null on native platforms.
+  ValueListenable<WebNotificationPermission?> get webPermissionChanges =>
+      _webPermissionChanges;
+
+  @visibleForTesting
   Future<bool> ensureCanNotifyForTest() => _ensureCanNotify();
 
   @visibleForTesting
@@ -289,6 +342,10 @@ class NotificationService {
     _isInitialized = false;
     permissionCheckerForTest = null;
     permissionRequesterForTest = null;
+    webPluginForTest = null;
+    webAppBadgeForTest = null;
+    _webSupported = false;
+    _webPermissionChanges.value = null;
   }
 
   T? _resolvePlugin<T extends FlutterLocalNotificationsPlatform>() {
@@ -322,7 +379,17 @@ class NotificationService {
       });
     }
 
-    if (kIsWeb) return SynchronousFuture<bool>(true);
+    final webPlugin = _webPlugin;
+    if (webPlugin != null) {
+      // Web: a browser that was never asked, or blocked the site, has no
+      // permission to show notifications yet.
+      final permission = webPermission;
+      // Deferred: a screen may check while widgets are building.
+      scheduleMicrotask(() => _webPermissionChanges.value = webPermission);
+      final enabled = permission == WebNotificationPermission.granted;
+      _canNotify = enabled ? true : null;
+      return SynchronousFuture<bool>(enabled);
+    }
 
     final androidPlugin =
         _resolvePlugin<AndroidFlutterLocalNotificationsPlugin>();
@@ -358,12 +425,11 @@ class NotificationService {
 
   Future<bool> _ensureCanNotify() async {
     if (!await _ensureInitialized()) return false;
+    // Web: reading the browser permission is cheap, so check it each time
+    // and a permission revoked in the browser takes effect at once.
+    if (_webPlugin != null) return hasNotificationPermission();
     final cached = _canNotify;
     if (cached != null) return cached;
-
-    // flutter_local_notifications has no web backend, so show() always throws.
-    // Skip silently instead of logging an error per incoming message.
-    if (kIsWeb) return _canNotify = false;
 
     return hasNotificationPermission();
   }
@@ -375,6 +441,17 @@ class NotificationService {
       if (!kIsWeb) {
         _canNotify = granted ? true : null;
       }
+      return granted;
+    }
+
+    final webPlugin = _webPlugin;
+    if (webPlugin != null) {
+      // Web: ask before any other await. Some browsers show the prompt only
+      // while they still count the user's tap.
+      if (!_webSupported) return false;
+      final granted = await webPlugin.requestNotificationsPermission() == true;
+      _webPermissionChanges.value = webPermission;
+      _canNotify = granted ? true : null;
       return granted;
     }
 
@@ -429,10 +506,15 @@ class NotificationService {
     await requestPermissions();
   }
 
+  /// Message text the connector passes for a binary channel image, which has
+  /// no text of its own; shown as "Image received".
+  static const String binaryImageText = '\u0001mcoimg-binary';
+
   /// Summarizes structured payloads (reactions, images, GIFs, shared
   /// locations) with the same parsers the chat bubbles use; other text is
   /// returned unchanged.
   static String formatNotificationText(String text, AppLocalizations l10n) {
+    if (text == binaryImageText) return l10n.mcoimg_received;
     final trimmed = text.trim();
     final reaction = ReactionHelper.parseReaction(trimmed);
     if (reaction != null) {
@@ -440,6 +522,9 @@ class NotificationService {
     }
     if (ReceivedImageRef.parse(trimmed) != null) {
       return l10n.notification_sentImage;
+    }
+    if (isMcoimgTextToken(trimmed)) {
+      return l10n.mcoimg_received;
     }
     if (GifHelper.parseGif(trimmed) != null) {
       return l10n.notification_sentGif;
@@ -463,7 +548,8 @@ class NotificationService {
     String text, {
     required bool urlImagesEnabled,
   }) async {
-    if (!urlImagesEnabled) return null;
+    // Web notifications here carry no image, so skip the download.
+    if (!urlImagesEnabled || _webPlugin != null) return null;
 
     final imageUrl = await MessageUrlImageHelper.parseVerified(
       text,
@@ -504,6 +590,21 @@ class NotificationService {
         notificationMuteActionId,
         _l10n.notification_actionMuteChannel,
         semanticAction: SemanticAction.mute,
+      ),
+  ];
+
+  // Web: browsers show at most 2 buttons and the plugin has no text input,
+  // so web gets Android's actions without Reply.
+  @visibleForTesting
+  List<WebNotificationAction> webConversationActions(bool isChannel) => [
+    WebNotificationAction(
+      action: notificationMarkReadActionId,
+      title: _l10n.notification_actionMarkRead,
+    ),
+    if (isChannel)
+      WebNotificationAction(
+        action: notificationMuteActionId,
+        title: _l10n.notification_actionMuteChannel,
       ),
   ];
 
@@ -637,6 +738,13 @@ class NotificationService {
       ),
       iOS: _darwinDetails(imagePath, badgeCount),
       macOS: _darwinDetails(imagePath, badgeCount),
+      // Web: Chromium replaces a notification with the same id quietly unless
+      // renotify is set, so each new message alerts again there.
+      web: WebNotificationDetails(
+        renotify: !silent,
+        isSilent: silent,
+        actions: webConversationActions(isChannel),
+      ),
     );
 
     try {
@@ -647,6 +755,11 @@ class NotificationService {
         notificationDetails: notificationDetails,
         payload: payload,
       );
+      // Web: iOS and macOS take the badge from badgeNumber above; the browser
+      // needs its own call.
+      if (_webPlugin != null && badgeCount != null) {
+        await _updateBadge(unreadTotalProvider?.call() ?? badgeCount);
+      }
     } catch (e) {
       debugPrint('Failed to show message notification: $e');
     }
@@ -792,6 +905,8 @@ class NotificationService {
       android: androidDetails,
       iOS: iosDetails,
       macOS: macDetails,
+      // Web: alert again when the same id is shown again, as on Android.
+      web: WebNotificationDetails(renotify: true),
     );
 
     try {
@@ -842,6 +957,7 @@ class NotificationService {
       android: androidDetails,
       iOS: darwinDetails,
       macOS: darwinDetails,
+      web: WebNotificationDetails(renotify: true),
     );
 
     try {
@@ -894,6 +1010,23 @@ class NotificationService {
     }
   }
 
+  /// Routes the tap that started the current activity, if any. Used when
+  /// the engine outlived the previous activity (see ActivityReattach): such
+  /// a tap starts a new activity and only shows in the launch details.
+  Future<void> routeLaunchTap() async {
+    if (!_isInitialized) return;
+    try {
+      final details = await _notifications.getNotificationAppLaunchDetails();
+      final response = details?.notificationResponse;
+      if (details?.didNotificationLaunchApp != true || response == null) {
+        return;
+      }
+      _onNotificationTapped(response);
+    } catch (e) {
+      debugPrint('Error reading notification launch details: $e');
+    }
+  }
+
   static const String _radioKeyPrefsKey = 'notifications_radio_key';
 
   /// Called when a radio connects. Notifications name conversations by
@@ -916,7 +1049,12 @@ class NotificationService {
     _cancelAllGeneration++;
     _dropAllPendingConversationUpdates();
     _conversations.clear();
-    await _notifications.cancelAll();
+    if (!await _ensureInitialized()) return;
+    try {
+      await _notifications.cancelAll();
+    } catch (e) {
+      debugPrint('Failed to cancel notifications: $e');
+    }
     await _updateBadge(0);
   }
 
@@ -989,6 +1127,17 @@ class NotificationService {
   Future<void> setAppBadge(int count) => _updateBadge(count);
 
   Future<void> _updateBadge(int count) async {
+    if (_webPlugin != null) {
+      // Web: Safari shows the badge only while notifications are allowed, so
+      // every browser follows that, as iOS and macOS do.
+      final allowed = webPermission == WebNotificationPermission.granted;
+      try {
+        await (webAppBadgeForTest ?? setWebAppBadge)(allowed ? count : 0);
+      } catch (e) {
+        debugPrint('Failed to update app badge: $e');
+      }
+      return;
+    }
     if (PlatformInfo.isIOS || PlatformInfo.isMacOS) {
       // Set natively: a silent notification cancelled right after show() is
       // removed before iOS delivers it, so its badge number never applied.
@@ -1317,7 +1466,10 @@ class NotificationService {
       silent: !_advertAlerts,
     );
 
-    final notificationDetails = NotificationDetails(android: androidDetails);
+    final notificationDetails = NotificationDetails(
+      android: androidDetails,
+      web: const WebNotificationDetails(renotify: true),
+    );
 
     try {
       await _notifications.show(

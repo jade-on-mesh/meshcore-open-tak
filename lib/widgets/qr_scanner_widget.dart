@@ -15,6 +15,10 @@ import 'desktop_qr_camera.dart';
 /// Size of the square scan window cut out of the overlay.
 const double _scanWindowSize = 250;
 
+/// The web app's copy of the zxing-wasm decoder (web/zxing-wasm/), relative
+/// to the page's base href. Browsers without BarcodeDetector use it.
+const String zxingWasmScriptUrl = 'zxing-wasm/3.1.6/index.js';
+
 /// Full-screen spinner shown in place of the scanner while a scanned code is
 /// being processed (stops the camera and prevents duplicate detections).
 class QrScannerProcessingBody extends StatelessWidget {
@@ -49,6 +53,60 @@ void showInvalidQrSnackBar(BuildContext context, String message) {
 /// - Optional validation function for QR data
 /// - Automatic pause when not visible
 /// - Debouncing to prevent duplicate scans
+/// Lets the user choose a picture and returns the first QR code in it that
+/// [validator] accepts. Shows a snackbar and returns null when the picker
+/// fails, the picture has no QR code, or the code isn't valid.
+Future<String?> pickQrCodeFromPicture(
+  BuildContext context, {
+  required bool Function(String data) validator,
+  required String invalidMessage,
+}) async {
+  final XFile? image;
+  try {
+    image = await ImagePicker().pickImage(source: ImageSource.gallery);
+  } catch (_) {
+    if (context.mounted) {
+      showInvalidQrSnackBar(context, context.l10n.qr_noCodeInPicture);
+    }
+    return null;
+  }
+  if (image == null || !context.mounted) return null;
+  final values = <String>[];
+  // mobile_scanner reads pictures on Android, iOS and macOS; elsewhere the
+  // app's own decoder does.
+  if (!PlatformInfo.isWeb &&
+      (PlatformInfo.isAndroid || PlatformInfo.isIOS || PlatformInfo.isMacOS)) {
+    final controller = MobileScannerController();
+    try {
+      final capture = await controller.analyzeImage(image.path);
+      for (final barcode in capture?.barcodes ?? const <Barcode>[]) {
+        final value = barcode.rawValue;
+        if (value != null && value.isNotEmpty) values.add(value);
+      }
+    } catch (_) {
+      // Unreadable picture: no codes.
+    } finally {
+      unawaited(controller.dispose());
+    }
+  } else {
+    try {
+      final code = await decodeQrImageInBackground(await image.readAsBytes());
+      if (code != null) values.add(code);
+    } catch (_) {
+      // Unreadable picture: no codes.
+    }
+  }
+  if (!context.mounted) return null;
+  for (final value in values) {
+    if (validator(value)) return value;
+  }
+  showInvalidQrSnackBar(
+    context,
+    values.isEmpty ? context.l10n.qr_noCodeInPicture : invalidMessage,
+  );
+  return null;
+}
+
 class QrScannerWidget extends StatefulWidget {
   /// Called when a valid QR code is scanned
   final void Function(String data) onScanned;
@@ -94,7 +152,12 @@ class QrScannerWidget extends StatefulWidget {
     this.instructions,
     this.continuousScanning = false,
     this.debounceDuration = const Duration(milliseconds: 500),
+    this.onPickPicture,
   });
+
+  /// The screen's own "from a picture" flow (pickQrCodeFromPicture with its
+  /// validator); without it the picture button feeds [onScanned].
+  final Future<void> Function()? onPickPicture;
 
   @override
   State<QrScannerWidget> createState() => _QrScannerWidgetState();
@@ -116,6 +179,12 @@ class _QrScannerWidgetState extends State<QrScannerWidget>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Load the decoder from the app's own host, not jsDelivr.
+    if (PlatformInfo.isWeb) {
+      MobileScannerPlatform.instance.setBarcodeLibraryScriptUrl(
+        zxingWasmScriptUrl,
+      );
+    }
     if (!_noMobileScanner) {
       _controller = MobileScannerController(
         detectionSpeed: DetectionSpeed.normal,
@@ -218,7 +287,7 @@ class _QrScannerWidgetState extends State<QrScannerWidget>
   }
 
   Widget _pictureButton(BuildContext context) => FilledButton.tonalIcon(
-    onPressed: () => unawaited(_scanPicture()),
+    onPressed: () => unawaited(widget.onPickPicture?.call() ?? _scanPicture()),
     icon: const Icon(Icons.image_search),
     label: Text(context.l10n.qr_scanPicture),
   );

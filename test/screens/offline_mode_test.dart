@@ -23,7 +23,6 @@ import 'package:meshcore_open/screens/contacts_screen.dart';
 import 'package:meshcore_open/services/app_debug_log_service.dart';
 import 'package:meshcore_open/services/app_settings_service.dart';
 import 'package:meshcore_open/services/ble_debug_log_service.dart';
-import 'package:meshcore_open/services/chat_compression_strip.dart';
 import 'package:meshcore_open/services/chat_text_scale_service.dart';
 import 'package:meshcore_open/services/image_codec_service.dart';
 import 'package:meshcore_open/services/map_tile_cache_service.dart';
@@ -44,9 +43,8 @@ import 'package:meshcore_open/storage/last_radio_store.dart';
 import 'package:meshcore_open/storage/message_store.dart';
 import 'package:meshcore_open/storage/prefs_manager.dart';
 import 'package:meshcore_open/theme/mesh_theme.dart';
-import 'package:meshcore_open/widgets/chat_background.dart';
 import 'package:meshcore_open/widgets/chat_composer.dart';
-import 'package:meshcore_open/widgets/chat_compression_selector.dart';
+import 'package:meshcore_open/screens/chat_compression_screen.dart';
 import 'package:meshcore_open/widgets/connect_sheet.dart';
 
 final _radioKey = Uint8List.fromList(List<int>.generate(32, (i) => 0xA0 + i));
@@ -353,59 +351,18 @@ void main() {
     await tester.pump(const Duration(minutes: 1));
   });
 
-  group('compression selector', () {
-    // Hidden by default (App Settings › Messaging › Compression in chats).
-    setUp(() => ChatCompressionStrip.instance.debugSetShow(true));
-    tearDown(() => ChatCompressionStrip.instance.debugSetShow(false));
-
-    testWidgets('hidden unless turned on or the chat compresses', (
-      tester,
-    ) async {
-      ChatCompressionStrip.instance.debugSetShow(false);
-      final connector = await _offlineConnector(tester);
-      final alice = connector.contacts.single;
-      await tester.pumpWidget(
-        await _app(tester, connector, ChatScreen(contact: alice)),
-      );
+  group('compression menu item', () {
+    Future<void> openMenu(WidgetTester tester) async {
+      await tester.tap(find.byIcon(Icons.more_vert));
       await _settle(tester);
-      expect(find.byType(ChatCompressionSelector), findsNothing);
+    }
 
-      // A chat that already compresses shows it, so it can be turned off.
-      await tester.runAsync(
-        () => connector.setContactCompressionMode(
-          alice.publicKeyHex,
-          ChatCompressionMode.smaz,
-        ),
-      );
-      // Connector notifications are debounced on a real timer.
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)),
-      );
-      await _settle(tester);
-      expect(find.byType(ChatCompressionSelector), findsOneWidget);
-
-      await tester.runAsync(
-        () => connector.setContactCompressionMode(
-          alice.publicKeyHex,
-          ChatCompressionMode.off,
-        ),
-      );
-      // Connector notifications are debounced on a real timer.
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)),
-      );
-      await _settle(tester);
-      expect(find.byType(ChatCompressionSelector), findsNothing);
-
-      ChatCompressionStrip.instance.debugSetShow(true);
-      await _settle(tester);
-      expect(find.byType(ChatCompressionSelector), findsOneWidget);
-      await tester.pumpWidget(const SizedBox());
-    });
-
+    /// Opens the page from the overflow menu, picks [mode], and returns.
     Future<void> choose(WidgetTester tester, String mode) async {
-      await tester.tap(find.byType(ChatCompressionSelector));
+      await openMenu(tester);
+      await tester.tap(find.textContaining('${_l10n.chatCompression_title}:'));
       await _settle(tester);
+      expect(find.byType(ChatCompressionScreen), findsOneWidget);
       await tester.tap(find.text(mode));
       await _settle(tester);
       // Connector notifications are debounced on a real timer.
@@ -413,9 +370,11 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 200)),
       );
       await _settle(tester);
+      await tester.pageBack();
+      await _settle(tester);
     }
 
-    testWidgets('DM chat shows it at the top and saves offline', (
+    testWidgets('DM chat shows it in the menu and saves offline', (
       tester,
     ) async {
       final connector = await _offlineConnector(tester);
@@ -426,32 +385,27 @@ void main() {
       );
       await _settle(tester);
 
-      expect(find.byType(ChatCompressionSelector), findsOneWidget);
+      // No strip above the transcript any more.
+      expect(find.byType(ChatCompressionScreen), findsNothing);
+      expect(find.text(_l10n.chatCompression_label('Off')), findsNothing);
+      await openMenu(tester);
       expect(find.text(_l10n.chatCompression_label('Off')), findsOneWidget);
-      // Above the transcript, outside its scroll view.
-      expect(
-        find.ancestor(
-          of: find.byType(ChatCompressionSelector),
-          matching: find.byType(Scrollable),
-        ),
-        findsNothing,
-      );
-      expect(
-        tester.getBottomLeft(find.byType(ChatCompressionSelector)).dy,
-        lessThanOrEqualTo(tester.getTopLeft(find.byType(ChatBackdrop)).dy),
-      );
+      expect(find.byIcon(Icons.compress), findsOneWidget);
+      await tester.tapAt(const Offset(1, 1));
+      await _settle(tester);
 
       await choose(tester, _l10n.chatCompression_smaz);
+      await openMenu(tester);
       expect(find.text(_l10n.chatCompression_label('SMAZ')), findsOneWidget);
+      await tester.tapAt(const Offset(1, 1));
+      await _settle(tester);
       expect(
         await tester.runAsync(() => store.loadSmazEnabled(alice.publicKeyHex)),
         isTrue,
       );
 
       await choose(tester, _l10n.chatCompression_cyr2lat);
-      // Cyr2Lat keeps the sheet open for its profile picker.
-      await tester.tap(find.byTooltip('Close'));
-      await _settle(tester);
+      await openMenu(tester);
       expect(find.text(_l10n.chatCompression_label('Cyr2Lat')), findsOneWidget);
       expect(
         connector.contactCompressionMode(alice.publicKeyHex),
@@ -469,8 +423,6 @@ void main() {
       );
 
       // The settings dialog no longer carries the compression switches.
-      await tester.tap(find.byIcon(Icons.more_vert));
-      await _settle(tester);
       await tester.tap(find.text(_l10n.contact_settings).last);
       await _settle(tester);
       expect(find.byType(AlertDialog), findsOneWidget);
@@ -484,7 +436,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('channel chat uses the same selector and saves offline', (
+    testWidgets('channel chat uses the same page and saves offline', (
       tester,
     ) async {
       final connector = await _offlineConnector(tester);
@@ -495,10 +447,13 @@ void main() {
       );
       await _settle(tester);
 
-      expect(find.byType(ChatCompressionSelector), findsOneWidget);
+      await openMenu(tester);
       expect(find.text(_l10n.chatCompression_label('Off')), findsOneWidget);
+      await tester.tapAt(const Offset(1, 1));
+      await _settle(tester);
 
       await choose(tester, _l10n.chatCompression_smaz);
+      await openMenu(tester);
       expect(find.text(_l10n.chatCompression_label('SMAZ')), findsOneWidget);
       expect(
         await tester.runAsync(() => store.loadSmazEnabled(channel.storageId!)),

@@ -10,6 +10,7 @@ import '../services/app_settings_service.dart';
 import '../theme/mesh_theme.dart';
 import '../widgets/mesh_ui.dart';
 import '../widgets/radio_disconnected_banner.dart';
+import 'repeater_device_info_screen.dart';
 import 'repeater_status_screen.dart';
 import 'repeater_cli_screen.dart';
 import 'repeater_radio2_screen.dart';
@@ -41,6 +42,7 @@ class RepeaterHubScreen extends StatelessWidget {
     final chemistry = settingsService.batteryChemistryForRepeater(
       repeater.publicKeyHex,
     );
+    final showDeviceInfo = repeater.type != advTypeRoom || isAdmin;
 
     return Scaffold(
       appBar: AppBar(
@@ -187,8 +189,30 @@ class RepeaterHubScreen extends StatelessWidget {
                   : l10n.repeater_guestTools,
             ),
 
+            // Rooms share their firmware and operator info only with admins.
+            if (showDeviceInfo)
+              _HubActionTile(
+                index: 0,
+                icon: Icons.info_outline,
+                title: l10n.settings_deviceInfo,
+                subtitle: l10n.repeater_deviceInfoSubtitle,
+                accentColor: scheme.onSurfaceVariant,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => RepeaterDeviceInfoScreen(
+                        repeater: repeater,
+                        isAdmin: isAdmin,
+                      ),
+                    ),
+                  );
+                },
+              ),
+
             _HubActionTile(
-              index: 0,
+              index: 1,
               icon: Icons.analytics,
               title: l10n.repeater_status,
               subtitle: l10n.repeater_statusSubtitle,
@@ -208,7 +232,7 @@ class RepeaterHubScreen extends StatelessWidget {
             ),
 
             _HubActionTile(
-              index: 1,
+              index: 2,
               icon: Icons.bar_chart_sharp,
               title: l10n.repeater_telemetry,
               subtitle: l10n.repeater_telemetrySubtitle,
@@ -226,7 +250,7 @@ class RepeaterHubScreen extends StatelessWidget {
 
             if (repeater.type != advTypeRoom)
               _HubActionTile(
-                index: 2,
+                index: 3,
                 icon: Icons.group,
                 title: l10n.repeater_neighbors,
                 subtitle: l10n.repeater_neighborsSubtitle,
@@ -247,7 +271,7 @@ class RepeaterHubScreen extends StatelessWidget {
 
             if (isAdmin) ...[
               _HubActionTile(
-                index: 3,
+                index: 4,
                 icon: Icons.terminal,
                 title: l10n.repeater_cli,
                 subtitle: l10n.repeater_cliSubtitle,
@@ -266,7 +290,7 @@ class RepeaterHubScreen extends StatelessWidget {
                 },
               ),
               _HubActionTile(
-                index: 4,
+                index: 5,
                 icon: Icons.settings,
                 title: l10n.repeater_settings,
                 subtitle: l10n.repeater_settingsSubtitle,
