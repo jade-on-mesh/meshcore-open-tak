@@ -14169,6 +14169,7 @@ class MeshCoreConnector extends ChangeNotifier {
       getTimestampSecs: (msg) => msg.timestamp.millisecondsSinceEpoch ~/ 1000,
       getSenderName: (msg) => msg.senderName,
       getMessageText: (msg) => msg.sentText,
+      getWireText: (msg) => msg.wireText,
       getReactions: (msg) => msg.reactions,
       updateMessage: (i, reactions) {
         messages[i] = messages[i].copyWith(reactions: reactions);

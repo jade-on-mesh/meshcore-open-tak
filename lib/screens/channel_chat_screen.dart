@@ -5147,7 +5147,7 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
         ReactionHelper.encodeReactionMC1(
           emoji: emoji,
           timestampSecs: message.timestamp.millisecondsSinceEpoch ~/ 1000,
-          text: message.sentText,
+          text: message.wireText,
           senderName: message.senderName,
         ),
       );

@@ -46,6 +46,10 @@ class ReactionHelper {
     required String? Function(T) getSenderName,
     required String Function(T) getMessageText,
     required Map<String, List<String?>> Function(T) getReactions,
+    // The text MeshCore One's hash covers, when it differs from
+    // [getMessageText] (a reply's `@[name] ` prefix, see
+    // ChannelMessage.wireText).
+    String Function(T)? getWireText,
     required bool Function(T) shouldSkip,
     updateMessage,
   }) {
@@ -64,7 +68,9 @@ class ReactionHelper {
       final msgHash = hashFunc(
         getTimestampSecs(msg),
         getSenderName(msg),
-        getMessageText(msg),
+        reactionInfo.hashType == HashType.mc1 && getWireText != null
+            ? getWireText(msg)
+            : getMessageText(msg),
       );
       if (msgHash == targetHash) {
         final currentReactions = Map<String, List<String?>>.from(
