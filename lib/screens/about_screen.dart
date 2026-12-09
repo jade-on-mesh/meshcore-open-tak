@@ -238,18 +238,30 @@ class _AboutRadio extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l10n.settings_aboutRadioFirmware, style: theme.textTheme.titleSmall),
+          Text(
+            l10n.settings_aboutRadioFirmware,
+            style: theme.textTheme.titleSmall,
+          ),
           const SizedBox(height: 4),
           if (fw == null)
             Text(l10n.settings_aboutRadioNotConnected, style: small)
           else ...[
             SelectableText(fw.label),
             if (c.firmwareBuildDate != null)
-              Text(l10n.settings_aboutRadioBuild(c.firmwareBuildDate!), style: small),
+              Text(
+                l10n.settings_aboutRadioBuild(c.firmwareBuildDate!),
+                style: small,
+              ),
             if (c.manufacturerName != null)
-              Text(l10n.settings_aboutRadioBoard(c.manufacturerName!), style: small),
+              Text(
+                l10n.settings_aboutRadioBoard(c.manufacturerName!),
+                style: small,
+              ),
             if (c.firmwareVerCode != null)
-              Text(l10n.settings_aboutRadioProtocol(c.firmwareVerCode!), style: small),
+              Text(
+                l10n.settings_aboutRadioProtocol(c.firmwareVerCode!),
+                style: small,
+              ),
           ],
         ],
       ),

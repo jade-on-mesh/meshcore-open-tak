@@ -835,14 +835,14 @@ class _RadioSettingsScreenState extends State<RadioSettingsScreen> {
         onChanged: _clientRepeat
             ? null
             : (value) {
-              if (value != null) {
-                setState(() {
-                  _bandwidth = value;
-                  _syncPresetSelection();
-                });
-                _logRadioSettingsState('Manual settings edit: bandwidth');
-              }
-            },
+                if (value != null) {
+                  setState(() {
+                    _bandwidth = value;
+                    _syncPresetSelection();
+                  });
+                  _logRadioSettingsState('Manual settings edit: bandwidth');
+                }
+              },
       ),
       const SizedBox(height: 16),
       DropdownButtonFormField<LoRaSpreadingFactor>(
@@ -860,14 +860,16 @@ class _RadioSettingsScreenState extends State<RadioSettingsScreen> {
         onChanged: _clientRepeat
             ? null
             : (value) {
-              if (value != null) {
-                setState(() {
-                  _spreadingFactor = value;
-                  _syncPresetSelection();
-                });
-                _logRadioSettingsState('Manual settings edit: spreading factor');
-              }
-            },
+                if (value != null) {
+                  setState(() {
+                    _spreadingFactor = value;
+                    _syncPresetSelection();
+                  });
+                  _logRadioSettingsState(
+                    'Manual settings edit: spreading factor',
+                  );
+                }
+              },
       ),
       const SizedBox(height: 16),
       DropdownButtonFormField<LoRaCodingRate>(
@@ -885,14 +887,14 @@ class _RadioSettingsScreenState extends State<RadioSettingsScreen> {
         onChanged: _clientRepeat
             ? null
             : (value) {
-              if (value != null) {
-                setState(() {
-                  _codingRate = value;
-                  _syncPresetSelection();
-                });
-                _logRadioSettingsState('Manual settings edit: coding rate');
-              }
-            },
+                if (value != null) {
+                  setState(() {
+                    _codingRate = value;
+                    _syncPresetSelection();
+                  });
+                  _logRadioSettingsState('Manual settings edit: coding rate');
+                }
+              },
       ),
       const SizedBox(height: 16),
       TextField(

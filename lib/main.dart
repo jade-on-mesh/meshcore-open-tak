@@ -901,7 +901,9 @@ class _MeshCoreAppState extends State<MeshCoreApp> with WidgetsBindingObserver {
               final locale = Localizations.localeOf(context);
               NotificationService().setLocale(locale);
               final app = TeamAlertHost(
-                child: AppUpdateBanner(child: AndroidImeInsetGuard(child: child)),
+                child: AppUpdateBanner(
+                  child: AndroidImeInsetGuard(child: child),
+                ),
               );
               return AnnotatedRegion<SystemUiOverlayStyle>(
                 value: _systemUiOverlayStyle(context),

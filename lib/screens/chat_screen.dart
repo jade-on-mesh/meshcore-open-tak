@@ -513,342 +513,359 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       appBar: _selecting
           ? _buildSelectionAppBar(context)
           : AppBar(
-        // The chat style's app header (chat_chrome.dart); the app's own
-        // when the style has none.
-        backgroundColor: header.background,
-        foregroundColor: header.foreground,
-        surfaceTintColor: header.isPlain ? null : Colors.transparent,
-        toolbarHeight: header.toolbarHeight,
-        leading: _searching
-            ? IconButton(
-                tooltip: context.l10n.chatSearch_close,
-                icon: const Icon(Icons.arrow_back),
-                onPressed: _closeSearch,
-              )
-            : null,
-        title: _searching
-            ? _buildSearchField()
-            : Consumer2<PathHistoryService, MeshCoreConnector>(
-                builder: (context, pathService, connector, _) {
-                  final contact = _resolveContact(connector);
-                  final pathLabel = _currentPathLabel(contact);
-                  if (!header.isPlain) {
-                    return ChatHeaderTitle(
-                      look: header,
-                      title: contact.name,
-                      avatar: (size) => AvatarCircle(
-                        name: contact.name,
-                        size: size,
-                        photoKey: contact.type == advTypeRoom
-                            ? null
-                            : contact.publicKeyHex,
-                      ),
-                      subtitle: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () =>
-                            ContactRoutingSheet.show(context, contact: contact),
-                        child: Text(
-                          pathLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            decoration: TextDecoration.underline,
-                            decorationStyle: TextDecorationStyle.dotted,
-                          ),
-                        ),
-                      ),
-                    );
-                  }
-
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        contact.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () =>
-                            ContactRoutingSheet.show(context, contact: contact),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Builder(
-                            builder: (context) {
-                              // Follows the chat text size, capped so the two-line
-                              // title still fits the app bar.
-                              final textScale = context
-                                  .select<ChatTextScaleService, double>(
-                                    (service) => service.scale,
-                                  )
-                                  .clamp(1.0, 1.3);
-                              return Text(
+              // The chat style's app header (chat_chrome.dart); the app's own
+              // when the style has none.
+              backgroundColor: header.background,
+              foregroundColor: header.foreground,
+              surfaceTintColor: header.isPlain ? null : Colors.transparent,
+              toolbarHeight: header.toolbarHeight,
+              leading: _searching
+                  ? IconButton(
+                      tooltip: context.l10n.chatSearch_close,
+                      icon: const Icon(Icons.arrow_back),
+                      onPressed: _closeSearch,
+                    )
+                  : null,
+              title: _searching
+                  ? _buildSearchField()
+                  : Consumer2<PathHistoryService, MeshCoreConnector>(
+                      builder: (context, pathService, connector, _) {
+                        final contact = _resolveContact(connector);
+                        final pathLabel = _currentPathLabel(contact);
+                        if (!header.isPlain) {
+                          return ChatHeaderTitle(
+                            look: header,
+                            title: contact.name,
+                            avatar: (size) => AvatarCircle(
+                              name: contact.name,
+                              size: size,
+                              photoKey: contact.type == advTypeRoom
+                                  ? null
+                                  : contact.publicKeyHex,
+                            ),
+                            subtitle: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => ContactRoutingSheet.show(
+                                context,
+                                contact: contact,
+                              ),
+                              child: Text(
                                 pathLabel,
+                                maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12 * textScale,
-                                  fontWeight: FontWeight.normal,
+                                style: const TextStyle(
                                   decoration: TextDecoration.underline,
                                   decorationStyle: TextDecorationStyle.dotted,
                                 ),
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-        centerTitle: header.centered,
-        bottom: const SyncProgressAppBarBottom(),
-        actionsPadding: const EdgeInsetsDirectional.only(end: 4),
-        // While searching the field gets the whole bar; the leading arrow
-        // closes the search.
-        actions: _searching
-            ? null
-            : [
-                const SignalGradeIndicator(compact: true),
-                const MediaMeshNearbyIcon(),
-                const RadioStatsIconButton(),
-                if (_searchInBar(context))
-                  IconButton(
-                    tooltip: context.l10n.chatSearch_tooltip,
-                    icon: const Icon(Icons.search),
-                    onPressed: _openSearch,
-                  ),
-                if (_padInBar(context))
-                  Consumer<MeshCoreConnector>(
-                    builder: (context, connector, _) {
-                      final contact = _resolveContact(connector);
-                      final otpEnabled = connector.isContactOtpEnabled(
-                        contact.publicKeyHex,
-                      );
-                      return IconButton(
-                        tooltip: otpEnabled
-                            ? 'OTP Pad (encrypting)'
-                            : 'OTP Pad',
-                        icon: Icon(
-                          otpEnabled ? Icons.lock : Icons.lock_open,
-                          color: otpEnabled ? MeshPalette.blue : null,
-                        ),
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => OtpPadScreen.forContact(contact),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                Consumer<MeshCoreConnector>(
-                  builder: (context, connector, _) {
-                    final contact = _resolveContact(connector);
-                    final isRoom = contact.type == advTypeRoom;
-                    final readOnly = isRadioReadOnly(connector);
-                    final otpEnabled = connector.isContactOtpEnabled(
-                      contact.publicKeyHex,
-                    );
+                              ),
+                            ),
+                          );
+                        }
 
-                    return PopupMenuButton<String>(
-                      icon: const Icon(Icons.more_vert),
-                      onSelected: (value) {
-                        switch (value) {
-                          case 'search':
-                            _openSearch();
-                          case 'otpResync':
-                            // Ports OTP_3_RC1.lua's "ReSync": force-reload
-                            // this contact's pad and send a sync check now
-                            // (see resyncContact's doc comment).
-                            final ok = connector.resyncContact(
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              contact.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => ContactRoutingSheet.show(
+                                context,
+                                contact: contact,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 6,
+                                ),
+                                child: Builder(
+                                  builder: (context) {
+                                    // Follows the chat text size, capped so the two-line
+                                    // title still fits the app bar.
+                                    final textScale = context
+                                        .select<ChatTextScaleService, double>(
+                                          (service) => service.scale,
+                                        )
+                                        .clamp(1.0, 1.3);
+                                    return Text(
+                                      pathLabel,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12 * textScale,
+                                        fontWeight: FontWeight.normal,
+                                        decoration: TextDecoration.underline,
+                                        decorationStyle:
+                                            TextDecorationStyle.dotted,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+              centerTitle: header.centered,
+              bottom: const SyncProgressAppBarBottom(),
+              actionsPadding: const EdgeInsetsDirectional.only(end: 4),
+              // While searching the field gets the whole bar; the leading arrow
+              // closes the search.
+              actions: _searching
+                  ? null
+                  : [
+                      const SignalGradeIndicator(compact: true),
+                      const MediaMeshNearbyIcon(),
+                      const RadioStatsIconButton(),
+                      if (_searchInBar(context))
+                        IconButton(
+                          tooltip: context.l10n.chatSearch_tooltip,
+                          icon: const Icon(Icons.search),
+                          onPressed: _openSearch,
+                        ),
+                      if (_padInBar(context))
+                        Consumer<MeshCoreConnector>(
+                          builder: (context, connector, _) {
+                            final contact = _resolveContact(connector);
+                            final otpEnabled = connector.isContactOtpEnabled(
                               contact.publicKeyHex,
                             );
-                            showDismissibleSnackBar(
-                              context,
-                              content: Text(
-                                ok
-                                    ? 'Pad reloaded — sync check sent'
-                                    : 'No OTP pad for this contact',
-                              ),
-                            );
-                          case 'otpPad':
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    OtpPadScreen.forContact(contact),
-                              ),
-                            );
-                          case 'routing':
-                            ContactRoutingSheet.show(context, contact: contact);
-                          case 'info':
-                            _showContactInfo(context);
-                          case 'settings':
-                            _showContactSettings(context);
-                          case 'compression':
-                            _openCompressionScreen();
-                          case 'showBookmarks':
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => BookmarksScreen(
-                                  initialSourceType: BookmarkSourceType.contact,
-                                  initialSourceId: widget.contact.publicKeyHex,
-                                  initialSourceName: contact.name,
-                                ),
-                              ),
-                            );
-                          case 'background':
-                            showChatBackgroundSheet(
-                              context,
-                              ChatBackgroundService.contactKey(contact),
-                            );
-                          case 'telemetry':
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    TelemetryScreen(contact: widget.contact),
-                              ),
-                            );
-                          case 'roomManagement':
-                            _showRoomManagementLogin(contact);
-                          case 'clearChat':
-                            _confirmClearChat(context, connector);
-                          case 'removeContact':
-                            confirmRemoveContact(
-                              context,
-                              connector,
-                              contact,
-                              onRemoved: () {
-                                if (mounted) Navigator.of(context).pop();
-                              },
-                            );
-                        }
-                      },
-                      itemBuilder: (context) => [
-                        if (!_searchInBar(context))
-                          PopupMenuItem(
-                            value: 'search',
-                            child: MeshMenuItemRow(
-                              icon: Icons.search,
-                              label: context.l10n.chatSearch_tooltip,
-                            ),
-                          ),
-                        if (!_padInBar(context))
-                          PopupMenuItem(
-                            value: 'otpPad',
-                            child: MeshMenuItemRow(
-                              icon: otpEnabled ? Icons.lock : Icons.lock_open,
-                              label: otpEnabled
+                            return IconButton(
+                              tooltip: otpEnabled
                                   ? 'OTP Pad (encrypting)'
                                   : 'OTP Pad',
-                            ),
-                          ),
-                        if (otpEnabled)
-                          const PopupMenuItem(
-                            value: 'otpResync',
-                            child: MeshMenuItemRow(
-                              icon: Icons.sync,
-                              label: 'ReSync pad',
-                            ),
-                          ),
-                        PopupMenuItem(
-                          value: 'routing',
-                          child: MeshMenuItemRow(
-                            icon: Icons.route,
-                            label: context.l10n.routing_title,
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'info',
-                          child: MeshMenuItemRow(
-                            icon: Icons.info_outline,
-                            label: context.l10n.contact_info,
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'telemetry',
-                          enabled: !readOnly,
-                          child: MeshMenuItemRow(
-                            icon: Icons.bar_chart,
-                            label: context.l10n.contact_telemetry,
-                          ),
-                        ),
-                        if (isRoom)
-                          PopupMenuItem(
-                            value: 'roomManagement',
-                            enabled: !readOnly,
-                            child: MeshMenuItemRow(
-                              icon: Icons.room_preferences,
-                              label: context.l10n.room_management,
-                            ),
-                          ),
-                        PopupMenuItem(
-                          value: 'settings',
-                          child: MeshMenuItemRow(
-                            icon: Icons.settings,
-                            label: context.l10n.contact_settings,
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'compression',
-                          child: MeshMenuItemRow(
-                            icon: Icons.compress,
-                            label: context.l10n.chatCompression_label(
-                              chatCompressionModeLabel(
+                              icon: Icon(
+                                otpEnabled ? Icons.lock : Icons.lock_open,
+                                color: otpEnabled ? MeshPalette.blue : null,
+                              ),
+                              onPressed: () => Navigator.push(
                                 context,
-                                connector.contactCompressionMode(
-                                  widget.contact.publicKeyHex,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      OtpPadScreen.forContact(contact),
                                 ),
                               ),
-                            ),
-                          ),
+                            );
+                          },
                         ),
-                        PopupMenuItem(
-                          value: 'showBookmarks',
-                          child: MeshMenuItemRow(
-                            icon: Icons.bookmark_border,
-                            label: context.l10n.bookmarks_title,
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'background',
-                          child: MeshMenuItemRow(
-                            icon: Icons.wallpaper,
-                            label: context.l10n.chatBackground_title,
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'clearChat',
-                          enabled: !readOnly,
-                          child: MeshMenuItemRow(
-                            icon: Icons.delete,
-                            label: context.l10n.contact_clearChat,
-                            color: readOnly
-                                ? null
-                                : Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'removeContact',
-                          enabled: !readOnly,
-                          child: MeshMenuItemRow(
-                            icon: Icons.person_remove,
-                            label: context.l10n.contacts_removeFromContacts,
-                            color: readOnly
-                                ? null
-                                : Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ],
-      ),
+                      Consumer<MeshCoreConnector>(
+                        builder: (context, connector, _) {
+                          final contact = _resolveContact(connector);
+                          final isRoom = contact.type == advTypeRoom;
+                          final readOnly = isRadioReadOnly(connector);
+                          final otpEnabled = connector.isContactOtpEnabled(
+                            contact.publicKeyHex,
+                          );
+
+                          return PopupMenuButton<String>(
+                            icon: const Icon(Icons.more_vert),
+                            onSelected: (value) {
+                              switch (value) {
+                                case 'search':
+                                  _openSearch();
+                                case 'otpResync':
+                                  // Ports OTP_3_RC1.lua's "ReSync": force-reload
+                                  // this contact's pad and send a sync check now
+                                  // (see resyncContact's doc comment).
+                                  final ok = connector.resyncContact(
+                                    contact.publicKeyHex,
+                                  );
+                                  showDismissibleSnackBar(
+                                    context,
+                                    content: Text(
+                                      ok
+                                          ? 'Pad reloaded — sync check sent'
+                                          : 'No OTP pad for this contact',
+                                    ),
+                                  );
+                                case 'otpPad':
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          OtpPadScreen.forContact(contact),
+                                    ),
+                                  );
+                                case 'routing':
+                                  ContactRoutingSheet.show(
+                                    context,
+                                    contact: contact,
+                                  );
+                                case 'info':
+                                  _showContactInfo(context);
+                                case 'settings':
+                                  _showContactSettings(context);
+                                case 'compression':
+                                  _openCompressionScreen();
+                                case 'showBookmarks':
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => BookmarksScreen(
+                                        initialSourceType:
+                                            BookmarkSourceType.contact,
+                                        initialSourceId:
+                                            widget.contact.publicKeyHex,
+                                        initialSourceName: contact.name,
+                                      ),
+                                    ),
+                                  );
+                                case 'background':
+                                  showChatBackgroundSheet(
+                                    context,
+                                    ChatBackgroundService.contactKey(contact),
+                                  );
+                                case 'telemetry':
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => TelemetryScreen(
+                                        contact: widget.contact,
+                                      ),
+                                    ),
+                                  );
+                                case 'roomManagement':
+                                  _showRoomManagementLogin(contact);
+                                case 'clearChat':
+                                  _confirmClearChat(context, connector);
+                                case 'removeContact':
+                                  confirmRemoveContact(
+                                    context,
+                                    connector,
+                                    contact,
+                                    onRemoved: () {
+                                      if (mounted) Navigator.of(context).pop();
+                                    },
+                                  );
+                              }
+                            },
+                            itemBuilder: (context) => [
+                              if (!_searchInBar(context))
+                                PopupMenuItem(
+                                  value: 'search',
+                                  child: MeshMenuItemRow(
+                                    icon: Icons.search,
+                                    label: context.l10n.chatSearch_tooltip,
+                                  ),
+                                ),
+                              if (!_padInBar(context))
+                                PopupMenuItem(
+                                  value: 'otpPad',
+                                  child: MeshMenuItemRow(
+                                    icon: otpEnabled
+                                        ? Icons.lock
+                                        : Icons.lock_open,
+                                    label: otpEnabled
+                                        ? 'OTP Pad (encrypting)'
+                                        : 'OTP Pad',
+                                  ),
+                                ),
+                              if (otpEnabled)
+                                const PopupMenuItem(
+                                  value: 'otpResync',
+                                  child: MeshMenuItemRow(
+                                    icon: Icons.sync,
+                                    label: 'ReSync pad',
+                                  ),
+                                ),
+                              PopupMenuItem(
+                                value: 'routing',
+                                child: MeshMenuItemRow(
+                                  icon: Icons.route,
+                                  label: context.l10n.routing_title,
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'info',
+                                child: MeshMenuItemRow(
+                                  icon: Icons.info_outline,
+                                  label: context.l10n.contact_info,
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'telemetry',
+                                enabled: !readOnly,
+                                child: MeshMenuItemRow(
+                                  icon: Icons.bar_chart,
+                                  label: context.l10n.contact_telemetry,
+                                ),
+                              ),
+                              if (isRoom)
+                                PopupMenuItem(
+                                  value: 'roomManagement',
+                                  enabled: !readOnly,
+                                  child: MeshMenuItemRow(
+                                    icon: Icons.room_preferences,
+                                    label: context.l10n.room_management,
+                                  ),
+                                ),
+                              PopupMenuItem(
+                                value: 'settings',
+                                child: MeshMenuItemRow(
+                                  icon: Icons.settings,
+                                  label: context.l10n.contact_settings,
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'compression',
+                                child: MeshMenuItemRow(
+                                  icon: Icons.compress,
+                                  label: context.l10n.chatCompression_label(
+                                    chatCompressionModeLabel(
+                                      context,
+                                      connector.contactCompressionMode(
+                                        widget.contact.publicKeyHex,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'showBookmarks',
+                                child: MeshMenuItemRow(
+                                  icon: Icons.bookmark_border,
+                                  label: context.l10n.bookmarks_title,
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'background',
+                                child: MeshMenuItemRow(
+                                  icon: Icons.wallpaper,
+                                  label: context.l10n.chatBackground_title,
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'clearChat',
+                                enabled: !readOnly,
+                                child: MeshMenuItemRow(
+                                  icon: Icons.delete,
+                                  label: context.l10n.contact_clearChat,
+                                  color: readOnly
+                                      ? null
+                                      : Theme.of(context).colorScheme.error,
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'removeContact',
+                                enabled: !readOnly,
+                                child: MeshMenuItemRow(
+                                  icon: Icons.person_remove,
+                                  label:
+                                      context.l10n.contacts_removeFromContacts,
+                                  color: readOnly
+                                      ? null
+                                      : Theme.of(context).colorScheme.error,
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
+            ),
       body: _showSearchResults
           ? _buildSearchResults(_loadSearchEntries)
           : Consumer<MeshCoreConnector>(
@@ -2855,363 +2872,380 @@ class _MessageBubble extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       onMoreOptions: onMoreOptions,
                       child: MessageBubbleFrame(
-                      isOutgoing: layoutOutgoing,
-                      isFailed: isFailed,
-                      colors: colors,
-                      isBookmarked: isBookmarked,
-                      compact: compactChrome,
-                      maxWidth: constraints.maxWidth,
-                      run: run,
-                      leading: mircPrefix,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (showName && discord) ...[
-                            // Discord's header: the name, the time beside it.
+                        isOutgoing: layoutOutgoing,
+                        isFailed: isFailed,
+                        colors: colors,
+                        isBookmarked: isBookmarked,
+                        compact: compactChrome,
+                        maxWidth: constraints.maxWidth,
+                        run: run,
+                        leading: mircPrefix,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (showName && discord) ...[
+                              // Discord's header: the name, the time beside it.
+                              Padding(
+                                padding: compactChrome
+                                    ? const EdgeInsets.only(
+                                        left: 8,
+                                        top: 4,
+                                        bottom: 4,
+                                      )
+                                    : EdgeInsets.zero,
+                                child: Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: '$lineName  ',
+                                        style: TextStyle(
+                                          fontSize: 15 * textScale,
+                                          fontWeight: FontWeight.w600,
+                                          color: colors.name ?? textColor,
+                                        ),
+                                      ),
+                                      TextSpan(
+                                        text: formatChatTime(
+                                          context,
+                                          message.timestamp,
+                                        ),
+                                        style: timeStyle,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              if (!compactChrome) const SizedBox(height: 2),
+                            ] else if (showName) ...[
+                              Padding(
+                                padding: compactChrome
+                                    ? const EdgeInsets.only(
+                                        left: 8,
+                                        top: 4,
+                                        bottom: 4,
+                                      )
+                                    : EdgeInsets.zero,
+                                child: Text(
+                                  log
+                                      ? look.logNick(
+                                          lineName,
+                                          time:
+                                              MaterialLocalizations.of(
+                                                context,
+                                              ).formatTimeOfDay(
+                                                TimeOfDay.fromDateTime(
+                                                  message.timestamp,
+                                                ),
+                                              ),
+                                        )
+                                      : senderName,
+                                  style: MeshTheme.mono(
+                                    fontSize: 13 * textScale,
+                                    fontWeight: FontWeight.w700,
+                                    color:
+                                        colors.name ??
+                                        readableAccent(
+                                          senderNameColor(
+                                            lineName,
+                                            style: MeshChatLook.of(
+                                              context,
+                                            ).style,
+                                          ),
+                                          colors.background,
+                                        ),
+                                  ),
+                                ),
+                              ),
+                              if (!compactChrome) const SizedBox(height: 2),
+                            ],
+                            if (voxEnvelope != null)
+                              VoxVoiceMessageContent(
+                                envelope: voxEnvelope,
+                                isOutgoing: isOutgoing,
+                                textColor: textColor,
+                                sender: isOutgoing
+                                    ? null
+                                    : context
+                                          .read<VoxVoiceService>()
+                                          .contactByKeyHex(sourceId),
+                              )
+                            else if (contactShare != null)
+                              SharedContactCard(
+                                share: contactShare,
+                                isOutgoing: isOutgoing,
+                                textScale: textScale,
+                                textColor: textColor,
+                                metaColor: metaColor,
+                              )
+                            else if (poi != null)
+                              _buildPoiMessage(
+                                context,
+                                poi,
+                                textColor,
+                                metaColor,
+                                textScale,
+                                senderName,
+                              )
+                            else if (gifId != null)
+                              Stack(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: GifMessage(
+                                      url:
+                                          'https://media.giphy.com/media/$gifId/giphy.gif',
+                                      backgroundColor: Colors.transparent,
+                                      fallbackTextColor: textColor.withValues(
+                                        alpha: 0.7,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            else if (otpImageStreamId != null)
+                              ReceivedImageMessage(
+                                streamId: otpImageStreamId,
+                                isOutgoing: isOutgoing,
+                                fallbackTextColor: textColor,
+                                strings: _receivedImageStrings(context),
+                                // AI sketch HD's model, the only kind this
+                                // app draws.
+                                onOpenCodecSettings: () =>
+                                    AeicHdScreen.open(context),
+                                codecSupported:
+                                    AeicHdService.instance.supported,
+                              )
+                            else if (mcoimgToken != null)
+                              McoimgMessageBubble(
+                                textToken: message.text,
+                                isOutgoing: isOutgoing,
+                                maxSize: 200,
+                                title: isOutgoing ? null : senderName,
+                                textScale: textScale,
+                                metaColor: metaColor,
+                              )
+                            else if (urlImagesEnabled)
+                              MessageUrlImageFutureBuilder(
+                                messageId: message.messageId,
+                                text: message.text,
+                                publicGateway: publicIpfsGateway,
+                                builder: (context, snapshot) {
+                                  final imageAttachment = snapshot.data;
+
+                                  if (imageAttachment != null) {
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 4,
+                                          ),
+                                          child: Align(
+                                            alignment: layoutOutgoing
+                                                ? Alignment.centerRight
+                                                : Alignment.centerLeft,
+                                            child: MessageUrlImagePreview(
+                                              imageUrl: imageAttachment,
+                                            ),
+                                          ),
+                                        ),
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: 8,
+                                          ),
+                                          child: TranslatedMessageContent(
+                                            displayText: translatedDisplayText,
+                                            originalText: originalDisplayText,
+                                            style: TextStyle(
+                                              color: textColor,
+                                              fontSize:
+                                                  bodyFontSize * textScale,
+                                            ),
+                                            originalStyle: TextStyle(
+                                              color: textColor.withValues(
+                                                alpha: 0.72,
+                                              ),
+                                              fontSize:
+                                                  bodyFontSize * textScale,
+                                            ),
+                                            backgroundColor: colors.background,
+                                            onSecondaryTap:
+                                                PlatformInfo.usesDesktopInput
+                                                ? onLongPress
+                                                : null,
+                                            onHashtagTap: onHashtagTap,
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  }
+
+                                  return buildTextContent();
+                                },
+                              )
+                            else
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (settingsService.settings.loadLinkImages &&
+                                      MessageUrlImageHelper.hasPotentialImageUrl(
+                                        message.text,
+                                      ))
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 4),
+                                      child: Text(
+                                        context.l10n.urlImage_possible,
+                                        style: TextStyle(
+                                          color: metaColor,
+                                          fontSize: 12 * textScale,
+                                        ),
+                                      ),
+                                    ),
+                                  buildTextContent(),
+                                ],
+                              ),
+                            if (enableTracing &&
+                                isOutgoing &&
+                                message.retryCount > 0) ...[
+                              const SizedBox(height: 3),
+                              Padding(
+                                padding: compactChrome
+                                    ? const EdgeInsets.symmetric(horizontal: 8)
+                                    : EdgeInsets.zero,
+                                child: Text(
+                                  context.l10n.chat_retryCount(
+                                    message.retryCount,
+                                    maxSendAttempts,
+                                  ),
+                                  style: MeshTheme.mono(
+                                    fontSize: 12 * textScale,
+                                    color: metaColor,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 3),
+                            // Meta row: timestamp + status icon + optional tracing
                             Padding(
                               padding: compactChrome
                                   ? const EdgeInsets.only(
                                       left: 8,
-                                      top: 4,
+                                      right: 8,
                                       bottom: 4,
                                     )
                                   : EdgeInsets.zero,
-                              child: Text.rich(
-                                TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: '$lineName  ',
-                                      style: TextStyle(
-                                        fontSize: 15 * textScale,
-                                        fontWeight: FontWeight.w600,
-                                        color: colors.name ?? textColor,
-                                      ),
-                                    ),
-                                    TextSpan(
-                                      text: formatChatTime(
+                              child: Wrap(
+                                spacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  if (showTime)
+                                    Text(
+                                      formatChatTime(
                                         context,
                                         message.timestamp,
                                       ),
                                       style: timeStyle,
                                     ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            if (!compactChrome) const SizedBox(height: 2),
-                          ] else if (showName) ...[
-                            Padding(
-                              padding: compactChrome
-                                  ? const EdgeInsets.only(
-                                      left: 8,
-                                      top: 4,
-                                      bottom: 4,
-                                    )
-                                  : EdgeInsets.zero,
-                              child: Text(
-                                log
-                                    ? look.logNick(
-                                        lineName,
-                                        time: MaterialLocalizations.of(context)
-                                            .formatTimeOfDay(
-                                              TimeOfDay.fromDateTime(
-                                                message.timestamp,
-                                              ),
-                                            ),
-                                      )
-                                    : senderName,
-                                style: MeshTheme.mono(
-                                  fontSize: 13 * textScale,
-                                  fontWeight: FontWeight.w700,
-                                  color:
-                                      colors.name ??
-                                      readableAccent(
-                                        senderNameColor(
-                                          lineName,
-                                          style: MeshChatLook.of(context).style,
-                                        ),
-                                        colors.background,
-                                      ),
-                                ),
-                              ),
-                            ),
-                            if (!compactChrome) const SizedBox(height: 2),
-                          ],
-                          if (voxEnvelope != null)
-                            VoxVoiceMessageContent(
-                              envelope: voxEnvelope,
-                              isOutgoing: isOutgoing,
-                              textColor: textColor,
-                              sender: isOutgoing
-                                  ? null
-                                  : context
-                                        .read<VoxVoiceService>()
-                                        .contactByKeyHex(sourceId),
-                            )
-                          else if (contactShare != null)
-                            SharedContactCard(
-                              share: contactShare,
-                              isOutgoing: isOutgoing,
-                              textScale: textScale,
-                              textColor: textColor,
-                              metaColor: metaColor,
-                            )
-                          else if (poi != null)
-                            _buildPoiMessage(
-                              context,
-                              poi,
-                              textColor,
-                              metaColor,
-                              textScale,
-                              senderName,
-                            )
-                          else if (gifId != null)
-                            Stack(
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: GifMessage(
-                                    url:
-                                        'https://media.giphy.com/media/$gifId/giphy.gif',
-                                    backgroundColor: Colors.transparent,
-                                    fallbackTextColor: textColor.withValues(
-                                      alpha: 0.7,
+                                  if (message.isEdited)
+                                    Text(
+                                      context.l10n.chat_edited,
+                                      style: timeStyle,
                                     ),
-                                  ),
-                                ),
-                              ],
-                            )
-                          else if (otpImageStreamId != null)
-                            ReceivedImageMessage(
-                              streamId: otpImageStreamId,
-                              isOutgoing: isOutgoing,
-                              fallbackTextColor: textColor,
-                              strings: _receivedImageStrings(context),
-                              // AI sketch HD's model, the only kind this
-                              // app draws.
-                              onOpenCodecSettings: () =>
-                                  AeicHdScreen.open(context),
-                              codecSupported: AeicHdService.instance.supported,
-                            )
-                          else if (mcoimgToken != null)
-                            McoimgMessageBubble(
-                              textToken: message.text,
-                              isOutgoing: isOutgoing,
-                              maxSize: 200,
-                              title: isOutgoing ? null : senderName,
-                              textScale: textScale,
-                              metaColor: metaColor,
-                            )
-                          else if (urlImagesEnabled)
-                            MessageUrlImageFutureBuilder(
-                              messageId: message.messageId,
-                              text: message.text,
-                              publicGateway: publicIpfsGateway,
-                              builder: (context, snapshot) {
-                                final imageAttachment = snapshot.data;
-
-                                if (imageAttachment != null) {
-                                  return Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 4,
-                                        ),
-                                        child: Align(
-                                          alignment: layoutOutgoing
-                                              ? Alignment.centerRight
-                                              : Alignment.centerLeft,
-                                          child: MessageUrlImagePreview(
-                                            imageUrl: imageAttachment,
-                                          ),
+                                  if (message.hasFutureTimestamp)
+                                    FutureTimestampIndicator(
+                                      size: 16 * textScale,
+                                    ),
+                                  if (showCompressionIndicator &&
+                                      message.isSmazCompressed)
+                                    CompressionIndicator(
+                                      size: 14 * textScale,
+                                      color: metaColor,
+                                    ),
+                                  if (isOutgoing) ...[
+                                    const SizedBox(width: 2),
+                                    // Slick-UI: a multi-part OTP send has a
+                                    // real part count while it's pending
+                                    // (Message.chunkIndex/chunkTotal) — show
+                                    // that instead of leaving the pending
+                                    // spinner as the only signal for what can
+                                    // be several seconds of transfer.
+                                    if (message.status ==
+                                            MessageStatus.pending &&
+                                        message.chunkTotal != null &&
+                                        message.chunkTotal! > 1) ...[
+                                      Text(
+                                        '${(message.chunkIndex ?? 0) + 1}/${message.chunkTotal}',
+                                        style: MeshTheme.mono(
+                                          fontSize: 9.5 * textScale,
+                                          color: metaColor,
                                         ),
                                       ),
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 8),
-                                        child: TranslatedMessageContent(
-                                          displayText: translatedDisplayText,
-                                          originalText: originalDisplayText,
-                                          style: TextStyle(
-                                            color: textColor,
-                                            fontSize: bodyFontSize * textScale,
-                                          ),
-                                          originalStyle: TextStyle(
-                                            color: textColor.withValues(
-                                              alpha: 0.72,
-                                            ),
-                                            fontSize: bodyFontSize * textScale,
-                                          ),
-                                          backgroundColor: colors.background,
-                                          onSecondaryTap:
-                                              PlatformInfo.usesDesktopInput
-                                              ? onLongPress
-                                              : null,
-                                          onHashtagTap: onHashtagTap,
+                                      const SizedBox(width: 2),
+                                    ],
+                                    MessageStatusIcon(
+                                      size: 16 * textScale,
+                                      onColor: metaColor,
+                                      isAcked:
+                                          message.status ==
+                                          MessageStatus.delivered,
+                                      isPending:
+                                          message.status ==
+                                          MessageStatus.pending,
+                                      isFailed:
+                                          message.status ==
+                                          MessageStatus.failed,
+                                      isWaiting:
+                                          message.status ==
+                                          MessageStatus.waiting,
+                                    ),
+                                    // OTP store-and-forward: this send gave up
+                                    // retrying and is sitting queued for this
+                                    // contact - show how long, the same way a
+                                    // "waiting for a path" caption would read on
+                                    // the Lua side's chat bubble.
+                                    if (message.status ==
+                                            MessageStatus.waiting &&
+                                        message.waitingSinceAt != null) ...[
+                                      const SizedBox(width: 2),
+                                      Text(
+                                        'Waiting for a path'
+                                        '${_relativeTimeSuffix(message.waitingSinceAt!)}',
+                                        style: MeshTheme.mono(
+                                          fontSize: 9.5 * textScale,
+                                          color: metaColor,
                                         ),
                                       ),
                                     ],
-                                  );
-                                }
-
-                                return buildTextContent();
-                              },
-                            )
-                          else
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (settingsService.settings.loadLinkImages &&
-                                    MessageUrlImageHelper.hasPotentialImageUrl(
-                                      message.text,
-                                    ))
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 4),
-                                    child: Text(
-                                      context.l10n.urlImage_possible,
-                                      style: TextStyle(
-                                        color: metaColor,
-                                        fontSize: 12 * textScale,
-                                      ),
-                                    ),
-                                  ),
-                                buildTextContent(),
-                              ],
-                            ),
-                          if (enableTracing &&
-                              isOutgoing &&
-                              message.retryCount > 0) ...[
-                            const SizedBox(height: 3),
-                            Padding(
-                              padding: compactChrome
-                                  ? const EdgeInsets.symmetric(horizontal: 8)
-                                  : EdgeInsets.zero,
-                              child: Text(
-                                context.l10n.chat_retryCount(
-                                  message.retryCount,
-                                  maxSendAttempts,
-                                ),
-                                style: MeshTheme.mono(
-                                  fontSize: 12 * textScale,
-                                  color: metaColor,
-                                ),
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 3),
-                          // Meta row: timestamp + status icon + optional tracing
-                          Padding(
-                            padding: compactChrome
-                                ? const EdgeInsets.only(
-                                    left: 8,
-                                    right: 8,
-                                    bottom: 4,
-                                  )
-                                : EdgeInsets.zero,
-                            child: Wrap(
-                              spacing: 4,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                if (showTime)
-                                  Text(
-                                    formatChatTime(context, message.timestamp),
-                                    style: timeStyle,
-                                  ),
-                                if (message.isEdited)
-                                  Text(
-                                    context.l10n.chat_edited,
-                                    style: timeStyle,
-                                  ),
-                                if (message.hasFutureTimestamp)
-                                  FutureTimestampIndicator(
-                                    size: 16 * textScale,
-                                  ),
-                                if (showCompressionIndicator &&
-                                    message.isSmazCompressed)
-                                  CompressionIndicator(
-                                    size: 14 * textScale,
-                                    color: metaColor,
-                                  ),
-                                if (isOutgoing) ...[
-                                  const SizedBox(width: 2),
-                                  // Slick-UI: a multi-part OTP send has a
-                                  // real part count while it's pending
-                                  // (Message.chunkIndex/chunkTotal) — show
-                                  // that instead of leaving the pending
-                                  // spinner as the only signal for what can
-                                  // be several seconds of transfer.
-                                  if (message.status == MessageStatus.pending &&
-                                      message.chunkTotal != null &&
-                                      message.chunkTotal! > 1) ...[
-                                    Text(
-                                      '${(message.chunkIndex ?? 0) + 1}/${message.chunkTotal}',
-                                      style: MeshTheme.mono(
-                                        fontSize: 9.5 * textScale,
-                                        color: metaColor,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 2),
                                   ],
-                                  MessageStatusIcon(
-                                    size: 16 * textScale,
-                                    onColor: metaColor,
-                                    isAcked:
-                                        message.status ==
-                                        MessageStatus.delivered,
-                                    isPending:
-                                        message.status == MessageStatus.pending,
-                                    isFailed:
-                                        message.status == MessageStatus.failed,
-                                    isWaiting:
-                                        message.status == MessageStatus.waiting,
-                                  ),
-                                  // OTP store-and-forward: this send gave up
-                                  // retrying and is sitting queued for this
-                                  // contact - show how long, the same way a
-                                  // "waiting for a path" caption would read on
-                                  // the Lua side's chat bubble.
-                                  if (message.status == MessageStatus.waiting &&
-                                      message.waitingSinceAt != null) ...[
+                                  if (enableTracing &&
+                                      message.tripTimeMs != null &&
+                                      message.status ==
+                                          MessageStatus.delivered) ...[
                                     const SizedBox(width: 2),
-                                    Text(
-                                      'Waiting for a path'
-                                      '${_relativeTimeSuffix(message.waitingSinceAt!)}',
-                                      style: MeshTheme.mono(
-                                        fontSize: 9.5 * textScale,
-                                        color: metaColor,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                                if (enableTracing &&
-                                    message.tripTimeMs != null &&
-                                    message.status ==
-                                        MessageStatus.delivered) ...[
-                                  const SizedBox(width: 2),
-                                  Icon(
-                                    Icons.speed,
-                                    size: 14 * textScale,
-                                    color: isOutgoing
-                                        ? metaColor
-                                        : scheme.tertiary,
-                                  ),
-                                  Text(
-                                    '${(message.tripTimeMs! / 1000).toStringAsFixed(1)}s',
-                                    style: MeshTheme.mono(
-                                      fontSize: 12 * textScale,
+                                    Icon(
+                                      Icons.speed,
+                                      size: 14 * textScale,
                                       color: isOutgoing
                                           ? metaColor
                                           : scheme.tertiary,
                                     ),
-                                  ),
+                                    Text(
+                                      '${(message.tripTimeMs! / 1000).toStringAsFixed(1)}s',
+                                      style: MeshTheme.mono(
+                                        fontSize: 12 * textScale,
+                                        color: isOutgoing
+                                            ? metaColor
+                                            : scheme.tertiary,
+                                      ),
+                                    ),
+                                  ],
                                 ],
-                              ],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
                     ),
                   ),
                 ],
