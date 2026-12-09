@@ -54,8 +54,7 @@ class _FakeRadio extends MeshCoreConnector {
   Future<PathSelection> preparePathForContactSend(
     Contact contact, {
     PathSelection? explicitSelection,
-  }) async =>
-      const PathSelection(pathBytes: [], hopCount: 0, useFlood: false);
+  }) async => const PathSelection(pathBytes: [], hopCount: 0, useFlood: false);
 
   @override
   void trackRepeaterAck({
