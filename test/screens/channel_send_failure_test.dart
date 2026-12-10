@@ -94,9 +94,15 @@ void main() {
     await tester.longPress(_bubble('never confirmed'));
     await _settle(tester);
     await tester.tap(find.text(_l10n.chat_resend));
-    await _pumpUntil(tester, () => allFailed(2));
-    expect(allFailed(2), isTrue);
-    expect(find.byTooltip(_l10n.messageStatus_failedChannel), findsNWidgets(2));
+    // MeshCore Open TAK: resending a failed message replaces it, so one
+    // failed copy is left, sent a second time.
+    await _pumpUntil(
+      tester,
+      () => connector.channelTextFrames == 3 && allFailed(1),
+    );
+    expect(connector.channelTextFrames, 3);
+    expect(allFailed(1), isTrue);
+    expect(find.byTooltip(_l10n.messageStatus_failedChannel), findsOneWidget);
     await _tearDown(tester);
   });
 }
