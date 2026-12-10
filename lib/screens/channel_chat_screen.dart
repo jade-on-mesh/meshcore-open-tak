@@ -4901,17 +4901,25 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
       if (!ensureRadioConnected(context)) return;
       if (!_sendGuard.checkCooldown(context)) return;
       final connector = context.read<MeshCoreConnector>();
-      final text = message.otpPlaintext ?? message.text;
+      // The reply or mention prefix goes again too, as it went the first
+      // time (fullText puts back what storage split off).
+      final text = message.otpPlaintext ?? message.fullText;
       if (text.trim().isEmpty) return;
       if (message.status == ChannelMessageStatus.failed) {
         await connector.deleteChannelMessage(message);
         if (!mounted) return;
       }
-      await connector.sendChannelMessage(
-        widget.channel,
-        text,
-        region: message.region,
+      // Like a typed send: a radio that never confirms marks the message
+      // failed; the error is logged, not thrown at the screen.
+      dispatchChatSend(
+        connector.sendChannelMessage(
+          widget.channel,
+          text,
+          region: message.region,
+        ),
+        logTag: 'ChannelChat',
       );
+      _sendGuard.markDispatched();
     });
   }
 

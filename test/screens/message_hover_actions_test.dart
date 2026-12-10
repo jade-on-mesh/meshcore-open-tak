@@ -759,7 +759,6 @@ void main() {
       _usePlatform(platform);
       await _pumpChannel(tester);
       final incoming = _text(_incoming);
-      final outgoing = _text(_outgoing);
       final pen = await tester.createGesture(kind: PointerDeviceKind.stylus);
       Future<void> tap(Offset at) async {
         await pen.down(at);
@@ -780,7 +779,9 @@ void main() {
       expect(_shown(tester, incoming), isFalse);
 
       // On later taps, they send a synthesized hover where it touches down.
-      final second = tester.getCenter(outgoing.first);
+      // MeshCore Open TAK: tapping your own message opens who heard it, so
+      // the later tap is on the same incoming message.
+      final second = tester.getCenter(incoming.first) + const Offset(4, 0);
       await tester.sendEventToBinding(
         PointerHoverEvent(
           kind: PointerDeviceKind.stylus,
@@ -789,11 +790,11 @@ void main() {
         ),
       );
       await tap(second);
-      expect(_shown(tester, outgoing), isFalse);
+      expect(_shown(tester, incoming), isFalse);
 
       await pen.moveTo(second + const Offset(5, 0));
       await _settle(tester);
-      expect(_shown(tester, outgoing), isTrue);
+      expect(_shown(tester, incoming), isTrue);
       await _clear(tester);
     });
   }

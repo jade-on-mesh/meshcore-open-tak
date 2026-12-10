@@ -60,6 +60,7 @@ void main() {
   late UiViewStateService viewState;
 
   setUp(() async {
+    mockForkAppFolders();
     SharedPreferences.setMockInitialValues({});
     PrefsManager.reset();
     await PrefsManager.initialize();
