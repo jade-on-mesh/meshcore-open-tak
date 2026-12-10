@@ -248,6 +248,16 @@ class ChannelMessage {
   /// The text the message was first sent with (see [firstText]).
   String get sentText => firstText ?? text;
 
+  /// The text as it went over the air: a reply's `@[name] ` prefix is
+  /// stripped from [text] when it is shown, so it goes back here. MeshCore
+  /// One hashes this for its reactions.
+  String get wireText {
+    final to = replyToSenderName;
+    final t = sentText;
+    if (to == null || to.isEmpty || t.startsWith('@[')) return t;
+    return '@[$to] $t';
+  }
+
   static ChannelMessage? fromFrame(Uint8List frame) {
     // CHANNEL_MSG_RECV format varies by version:
     // V3: [0]=code [1]=SNR [2]=rsv1 [3]=rsv2 [4]=channel_idx [5]=path_len [path... optional] [txt_type] [timestamp x4] [text...]
