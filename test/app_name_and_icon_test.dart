@@ -7,43 +7,48 @@ import 'package:flutter_test/flutter_test.dart';
 const appName = 'MeshCore Open';
 
 void main() {
-  test('every platform shows the same app name', () {
-    // Each pattern captures the name shown by one file.
-    final names = {
-      'android/app/src/main/AndroidManifest.xml': [r'android:label="([^"]*)"'],
-      'ios/Runner/Info.plist': [
-        r'<key>CFBundleDisplayName</key>\s*<string>([^<]*)</string>',
-        r'<key>CFBundleName</key>\s*<string>([^<]*)</string>',
-      ],
-      'macos/Runner/Configs/AppInfo.xcconfig': [r'^PRODUCT_NAME = (.*)$'],
-      'windows/runner/main.cpp': [r'window\.Create\(L"([^"]*)"'],
-      'windows/runner/Runner.rc': [r'"FileDescription", "([^"]*)"'],
-      'linux/runner/my_application.cc': [
-        r'gtk_header_bar_set_title\(header_bar, "([^"]*)"\)',
-        r'gtk_window_set_title\(window, "([^"]*)"\)',
-      ],
-      'scripts/appimage/com.meshcore.meshcore_open.desktop': [r'^Name=(.*)$'],
-      'web/index.html': [
-        r'<title>([^<]*)</title>',
-        r'name="apple-mobile-web-app-title" content="([^"]*)"',
-      ],
-      'web/manifest.json': [r'"name": "([^"]*)"', r'"short_name": "([^"]*)"'],
-      'lib/main.dart': [r"title: '([^']*)'"],
-      'lib/services/notification_service.dart': [r"appName: '([^']*)'"],
-      'lib/l10n/app_en.arb': [r'"appTitle": "([^"]*)"'],
-      'metadata/en-US/title.txt': [r'^(.*)$'],
-    };
-    for (final MapEntry(key: path, value: patterns) in names.entries) {
-      final text = File(path).readAsStringSync();
-      for (final pattern in patterns) {
-        final match = RegExp(pattern, multiLine: true).firstMatch(text);
-        expect(match?.group(1), appName, reason: '$path: $pattern');
+  test(
+    'every platform shows the same app name',
+    () {
+      // Each pattern captures the name shown by one file.
+      final names = {
+        'android/app/src/main/AndroidManifest.xml': [
+          r'android:label="([^"]*)"',
+        ],
+        'ios/Runner/Info.plist': [
+          r'<key>CFBundleDisplayName</key>\s*<string>([^<]*)</string>',
+          r'<key>CFBundleName</key>\s*<string>([^<]*)</string>',
+        ],
+        'macos/Runner/Configs/AppInfo.xcconfig': [r'^PRODUCT_NAME = (.*)$'],
+        'windows/runner/main.cpp': [r'window\.Create\(L"([^"]*)"'],
+        'windows/runner/Runner.rc': [r'"FileDescription", "([^"]*)"'],
+        'linux/runner/my_application.cc': [
+          r'gtk_header_bar_set_title\(header_bar, "([^"]*)"\)',
+          r'gtk_window_set_title\(window, "([^"]*)"\)',
+        ],
+        'scripts/appimage/com.meshcore.meshcore_open.desktop': [r'^Name=(.*)$'],
+        'web/index.html': [
+          r'<title>([^<]*)</title>',
+          r'name="apple-mobile-web-app-title" content="([^"]*)"',
+        ],
+        'web/manifest.json': [r'"name": "([^"]*)"', r'"short_name": "([^"]*)"'],
+        'lib/main.dart': [r"title: '([^']*)'"],
+        'lib/services/notification_service.dart': [r"appName: '([^']*)'"],
+        'lib/l10n/app_en.arb': [r'"appTitle": "([^"]*)"'],
+        'metadata/en-US/title.txt': [r'^(.*)$'],
+      };
+      for (final MapEntry(key: path, value: patterns) in names.entries) {
+        final text = File(path).readAsStringSync();
+        for (final pattern in patterns) {
+          final match = RegExp(pattern, multiLine: true).firstMatch(text);
+          expect(match?.group(1), appName, reason: '$path: $pattern');
+        }
       }
-    }
-  },
-      // MeshCore Open TAK shows its own name on Android, iOS, Windows
-      // and Linux and keeps upstream's elsewhere (the macOS .app name).
-      skip: 'the fork names some platforms MeshCore Open TAK');
+    },
+    // MeshCore Open TAK shows its own name on Android, iOS, Windows
+    // and Linux and keeps upstream's elsewhere (the macOS .app name).
+    skip: 'the fork names some platforms MeshCore Open TAK',
+  );
 
   test('the macOS test host and scheme use the .app name', () {
     final project = File(
