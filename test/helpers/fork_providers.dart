@@ -2,6 +2,9 @@
 // (voice, team, watch feed, drones, MediaMesh coverage), for tests that pump
 // the fork's screens. Upstream's tests build their own provider lists; these
 // go alongside them.
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meshcore_open/connector/meshcore_connector.dart';
 import 'package:meshcore_open/services/mediamesh_coverage.dart';
@@ -47,4 +50,17 @@ List<SingleChildWidget> forkProvidersNow(MeshCoreConnector connector) {
       value: MediaMeshCoverageService(connector),
     ),
   ];
+}
+
+/// Gives path_provider a temporary folder, for tests whose screens start the
+/// voice service (it looks for its model files there) and that don't set
+/// up path_provider themselves.
+void mockForkAppFolders() {
+  final dir = Directory.systemTemp.createTempSync('fork_providers_');
+  const channel = MethodChannel('plugins.flutter.io/path_provider');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  // Left in place after the test: the voice service may still be looking
+  // when the test ends.
+  messenger.setMockMethodCallHandler(channel, (call) async => dir.path);
 }

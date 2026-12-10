@@ -1,6 +1,7 @@
 import 'package:characters/characters.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meshcore_open/helpers/reaction_helper.dart';
+import 'package:meshcore_open/models/channel_message.dart';
 import 'package:meshcore_open/widgets/emoji_picker.dart';
 
 void main() {
@@ -791,6 +792,42 @@ void main() {
         );
         expect(info.targetHash, equals(otherUserHash));
       });
+    });
+
+    test('a MeshCore One reaction finds a reply by its text as sent', () {
+      // rfm0n replied "@[Jade T1000] I think you're right." The app shows it
+      // without the prefix; MeshCore One hashes the text as it was sent.
+      final when = DateTime.fromMillisecondsSinceEpoch(1765300000 * 1000);
+      final reply = ChannelMessage(
+        senderName: 'rfm0n',
+        text: "I think you're right.",
+        timestamp: when,
+        isOutgoing: false,
+        replyToSenderName: 'Jade T1000',
+      );
+      expect(reply.wireText, "@[Jade T1000] I think you're right.");
+      final wire = ReactionHelper.encodeReactionMC1(
+        emoji: '\u{1F4AF}',
+        timestampSecs: 1765300000,
+        text: reply.wireText,
+        senderName: 'rfm0n',
+      );
+      final info = ReactionHelper.parseReaction(wire)!;
+      final messages = [reply];
+      final found = ReactionHelper.applyReaction<ChannelMessage>(
+        messages: messages,
+        reactionInfo: info,
+        shouldSkip: (_) => false,
+        getTimestampSecs: (m) => m.timestamp.millisecondsSinceEpoch ~/ 1000,
+        getSenderName: (m) => m.senderName,
+        getMessageText: (m) => m.sentText,
+        getWireText: (m) => m.wireText,
+        getReactions: (m) => m.reactions,
+        updateMessage: (i, r) =>
+            messages[i] = messages[i].copyWith(reactions: r),
+      );
+      expect(found, isTrue);
+      expect(messages.single.reactions['\u{1F4AF}'], isNotEmpty);
     });
   });
 }

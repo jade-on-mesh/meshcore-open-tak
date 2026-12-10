@@ -15,6 +15,7 @@ import '../widgets/radio_disconnected_banner.dart';
 import '../services/repeater_command_service.dart';
 import '../widgets/routing_sheet.dart';
 import '../helpers/snack_bar_builder.dart';
+import '../utils/fuzzy_search.dart';
 
 class RepeaterCliScreen extends StatefulWidget {
   final Contact repeater;
@@ -169,10 +170,11 @@ class _RepeaterCliScreenState extends State<RepeaterCliScreen> {
           listen: false,
         );
         final repeater = _resolveRepeater(connector);
+        // Initial send plus up to 2 resends while the repeater stays silent.
         final response = await _commandService!.sendCommand(
           repeater,
           command,
-          retries: 1,
+          retries: 3,
         );
         if (mounted) {
           setState(() {
@@ -1451,18 +1453,18 @@ class _CommandHelpSheetState extends State<_CommandHelpSheet> {
   /// Section headers ([_CommandHelpSection]) interleaved with their matching
   /// [_CommandHelpEntry] rows.
   List<Object> _rows() {
-    final q = _query.trim().toLowerCase();
+    final q = _query.trim();
     final rows = <Object>[];
     for (final section in widget.sections) {
       final matches = q.isEmpty
           ? section.commands
-          : section.commands
-                .where(
-                  (e) =>
-                      e.command.toLowerCase().contains(q) ||
-                      e.description.toLowerCase().contains(q),
-                )
-                .toList();
+          : rankByFuzzy(section.commands, (entry) {
+              return fuzzyBest(
+                [entry.command, entry.description],
+                q,
+                loosest: FuzzyRank.substring,
+              );
+            });
       if (matches.isEmpty) continue;
       rows.add(section);
       rows.addAll(matches);
