@@ -4,18 +4,24 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show mergeSort;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../connector/meshcore_connector.dart';
+import '../games/chess/chess_channel_notices.dart';
+import '../games/chess/chess_service.dart';
+import '../games/chess/ui/chess_channel_card.dart';
 import '../games/chess/ui/chess_games_sheet.dart';
 import '../models/community.dart';
 import '../storage/community_store.dart';
 import '../utils/platform_info.dart';
 import '../helpers/chat_jump.dart';
+import '../helpers/hashtag_channel_join.dart';
 import '../helpers/chat_scroll_controller.dart';
 import '../connector/meshcore_protocol.dart';
 import '../helpers/cyr2lat.dart';
@@ -23,6 +29,7 @@ import '../helpers/gif_helper.dart';
 import '../helpers/ipfs_link_attach_flow.dart';
 import '../helpers/contact_share_message.dart';
 import '../helpers/marker_message.dart';
+import '../helpers/mention_autocomplete.dart';
 import '../helpers/message_search.dart';
 import '../widgets/chat_chrome.dart';
 import '../widgets/chat_meta_below.dart';
@@ -39,7 +46,6 @@ import '../models/bookmarked_message.dart';
 import '../models/image_codec_support.dart' show aeicRatePointForUi;
 import '../models/message_filter.dart';
 import '../models/otp_theme.dart';
-import '../services/chat_compression_strip.dart';
 import '../services/app_settings_service.dart' show AppSettingsService;
 import '../services/chat_text_scale_service.dart';
 import '../services/contact_photos.dart';
@@ -52,13 +58,13 @@ import '../services/message_filter/message_filter_text.dart';
 import '../services/alert_words_service.dart';
 import '../services/notification_navigator.dart';
 import '../services/otp_service.dart';
+import '../services/notification_service.dart';
 import '../services/received_image_store.dart';
 import '../services/translation_service.dart';
 import '../utils/image_save.dart';
 import 'otp_pad_screen.dart';
 import '../utils/lora_airtime.dart';
 import '../utils/radio_guard.dart';
-import '../widgets/mention_picker.dart';
 import '../widgets/public_media_switch.dart';
 import '../widgets/marker_label_dialog.dart';
 import '../widgets/aeic_hd_resume_controls.dart';
@@ -71,12 +77,13 @@ import '../widgets/filtered_message_ghost.dart';
 import '../widgets/chat_composer.dart';
 import '../widgets/alert_word_badge.dart';
 import '../widgets/alert_words_editor.dart';
-import '../widgets/chat_compression_selector.dart';
 import '../widgets/chat_send_pipeline.dart';
 import '../widgets/chat_zoom_wrapper.dart';
 import '../widgets/message_bubble_frame.dart';
+import '../widgets/message_hover_actions.dart';
 import '../widgets/reaction_chips.dart';
 import '../widgets/repeater_path_list.dart';
+import '../widgets/right_click_menu_area.dart';
 import '../widgets/emoji_picker.dart';
 import '../widgets/gif_message.dart';
 import '../widgets/jump_to_bottom_button.dart';
@@ -98,7 +105,9 @@ import '../widgets/edit_message_dialog.dart';
 import '../widgets/share_contact_sheet.dart';
 import '../widgets/shared_contact_card.dart';
 import 'app_settings_screen.dart';
+import 'bookmarks_screen.dart';
 import 'channel_chat_transcript_grouping.dart';
+import 'chat_compression_screen.dart';
 import 'channels_screen.dart' show confirmDeleteChannel, showEditChannelSheet;
 import 'channel_message_path_screen.dart';
 import 'map_screen.dart';
@@ -124,8 +133,74 @@ import '../vox/walkie_sheet.dart';
 import '../vox/reply_media_preview.dart';
 import '../utils/share_origin.dart';
 import '../services/chat_background_service.dart';
+import '../services/mcoimg/mcoimg_message_store.dart';
+import '../services/mcoimg/mcoimg_transport.dart';
+import '../widgets/mcoimg/mcoimg_editor_flow.dart';
+import '../widgets/mcoimg/mcoimg_message_bubble.dart';
 import '../widgets/chat_background.dart';
 import '../widgets/holiday_animations.dart';
+
+/// Opens [joined.channel]. A channel this tap just added announces that on
+/// the screen it opens, so the snackbar is not left on the chat underneath.
+///
+/// The unread count is taken before the new screen marks the channel read,
+/// so an existing channel still shows its unread divider.
+Future<void> openJoinedHashtagChannel(
+  BuildContext context,
+  HashtagJoin joined,
+) {
+  final notice = joined.created
+      ? context.l10n.channels_channelAdded(joined.channel.name)
+      : null;
+  final unread = context
+      .read<MeshCoreConnector>()
+      .getUnreadCountForChannelIndex(joined.channel.index);
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => _JoinedHashtagChannel(
+        channel: joined.channel,
+        notice: notice,
+        initialUnreadCount: unread,
+      ),
+    ),
+  );
+}
+
+class _JoinedHashtagChannel extends StatefulWidget {
+  final Channel channel;
+  final String? notice;
+  final int initialUnreadCount;
+
+  const _JoinedHashtagChannel({
+    required this.channel,
+    required this.notice,
+    required this.initialUnreadCount,
+  });
+
+  @override
+  State<_JoinedHashtagChannel> createState() => _JoinedHashtagChannelState();
+}
+
+class _JoinedHashtagChannelState extends State<_JoinedHashtagChannel> {
+  @override
+  void initState() {
+    super.initState();
+    final notice = widget.notice;
+    if (notice == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showDismissibleSnackBar(context, content: Text(notice));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ChannelChatScreen(
+      channel: widget.channel,
+      initialUnreadCount: widget.initialUnreadCount,
+    );
+  }
+}
 
 class ChannelChatScreen extends StatefulWidget {
   final Channel channel;
@@ -197,8 +272,15 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
 
   String? _unreadDividerMessageId;
   _TranscriptLayout? _transcriptLayout;
+  List<ChannelTimelineSlot>? _cachedSlots;
+  _TranscriptLayout? _cachedSlotsLayout;
+  int? _cachedSlotsNoticesSig;
   ReceivedImageStore? _watchedImageStore;
   int _imageStoreVersion = 0;
+  int _mcoimgStoreVersion = 0;
+
+  /// Failed image rows whose Retry is in progress.
+  final Set<String> _mcoimgRetrying = {};
   ModalRoute<dynamic>? _route;
 
   // Participant sync strip (see _buildParticipantStrip): purely cosmetic
@@ -234,7 +316,6 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
   /// Message ids picked for a bulk action. Non-empty means selection mode:
   /// taps toggle messages and the app bar shows the bulk actions.
   final Set<String> _selectedIds = <String>{};
-  bool _showBookmarkedOnly = false;
   bool get _selecting => _selectedIds.isNotEmpty;
 
   @override
@@ -253,22 +334,12 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final connector = context.read<MeshCoreConnector>();
-      final settings = context.read<AppSettingsService>().settings;
-      final unread = widget.initialUnreadCount;
-      final messages = connector.getChannelMessages(widget.channel);
       _loadCommunities();
       unawaited(
         connector.channelSenderNames(widget.channel).then((names) {
           if (mounted) setState(() => _storedSenders = names);
         }),
       );
-      ChannelMessage? anchor;
-      if (unread > 0) {
-        anchor = _findOldestUnreadChannelAnchor(messages, unread);
-      }
-      setState(() {
-        if (anchor != null) _unreadDividerMessageId = anchor.messageId;
-      });
       _connector = connector;
       if (_route?.isCurrent ?? true) _registerActive();
       final notified = widget.initialMessageId;
@@ -278,38 +349,89 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) unawaited(_jumpToMessage(notified));
         });
-      } else if (anchor != null && settings.jumpToOldestUnread) {
-        _channelSkipNextBottomSnap = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          // Estimate from visible list entries: filtered messages collapse
-          // into ghost rows (or vanish in hide mode), so raw message counts
-          // would undershoot.
-          var unreadEntries = unread;
-          var totalEntries = messages.length;
-          final layout = _transcriptLayout;
-          if (layout != null && layout.length > 0) {
-            final entryIndex = layout.ids.indexOf(
-              layout.entryIdFor(anchor!.messageId),
-            );
-            if (entryIndex >= 0) {
-              // Entries are newest first, so the anchor has entryIndex
-              // newer entries below it.
-              unreadEntries = entryIndex + 1;
-              totalEntries = layout.length;
-            }
-          }
-          _scrollController.jumpToEstimatedOffset(
-            unreadCount: unreadEntries,
-            totalMessages: totalEntries,
-            onJumped: () {
-              if (!mounted) return;
-              _scrollToMessage(anchor!.messageId, quiet: true);
-            },
-          );
-        });
       }
+      unawaited(_showUnreadAnchor(connector, jump: notified == null));
     });
+  }
+
+  /// Places the unread divider above the oldest unread item (text message or
+  /// binary image) and, if enabled, jumps to it.
+  ///
+  /// [jump] is false when a notification tap already chose where to go.
+  Future<void> _showUnreadAnchor(
+    MeshCoreConnector connector, {
+    bool jump = true,
+  }) async {
+    final unread = widget.initialUnreadCount;
+    if (unread <= 0) {
+      setState(() {});
+      return;
+    }
+    McoimgMessageStore? mcoimgStore;
+    try {
+      mcoimgStore = context.read<McoimgMessageStore>();
+    } on ProviderNotFoundException {
+      mcoimgStore = null;
+    }
+    final channelId = widget.channel.storageId;
+    if (mcoimgStore != null && channelId != null) {
+      // Images count toward the unread badge, so the saved ones must be
+      // known before the anchor is placed.
+      await mcoimgStore.ensureChannelLoaded(channelId);
+      if (!mounted) return;
+    }
+    final settings = context.read<AppSettingsService>().settings;
+    final messages = connector.getChannelMessages(widget.channel);
+    final anchor = oldestUnreadChannelAnchorId(
+      messages: messages,
+      images:
+          mcoimgStore?.entriesForChannel(channelId) ??
+          const <McoimgStoredMessage>[],
+      unreadCount: unread,
+      countsAsUnread: _countsAsUnread,
+      imageCountsAsUnread: (image) =>
+          !image.isOutgoing &&
+          !connector.isMcoimgImageHidden(
+            widget.channel.index,
+            image.senderName,
+          ),
+    );
+    setState(() {
+      if (anchor != null) _unreadDividerMessageId = anchor;
+    });
+    if (anchor != null && jump && settings.jumpToOldestUnread) {
+      _channelSkipNextBottomSnap = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        // Estimate from visible list entries: filtered messages collapse
+        // into ghost rows (or vanish in hide mode), so raw message counts
+        // would undershoot.
+        var unreadEntries = unread;
+        var totalEntries = messages.length;
+        final layout = _transcriptLayout;
+        if (layout != null && layout.length > 0) {
+          final slots = _channelSlots(context, layout, messages, listen: false);
+          final entryIndex = slots.indexWhere(
+            (slot) =>
+                slot.notice == null && slot.id == layout.entryIdFor(anchor),
+          );
+          if (entryIndex >= 0) {
+            // Entries are newest first, so the anchor has entryIndex
+            // newer entries below it.
+            unreadEntries = entryIndex + 1;
+            totalEntries = slots.length;
+          }
+        }
+        _scrollController.jumpToEstimatedOffset(
+          unreadCount: unreadEntries,
+          totalMessages: totalEntries,
+          onJumped: () {
+            if (!mounted) return;
+            _scrollToMessage(anchor, quiet: true);
+          },
+        );
+      });
+    }
   }
 
   /// Loads the community list; also re-run whenever a covering route pops
@@ -326,20 +448,24 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
     }
   }
 
-  ChannelMessage? _findOldestUnreadChannelAnchor(
-    List<ChannelMessage> messages,
-    int unreadCount,
-  ) {
-    if (unreadCount <= 0 || messages.isEmpty) return null;
-    var n = 0;
-    ChannelMessage? oldest;
-    for (final m in messages.reversed) {
-      if (!_countsAsUnread(m)) continue;
-      n++;
-      oldest = m;
-      if (n >= unreadCount) break;
+  /// A hashtag in this channel joins that community's hashtag when the
+  /// channel belongs to one, and a public hashtag otherwise.
+  Future<void> _onHashtagTap(String tag) async {
+    if (!_communitiesLoaded) await _loadCommunities();
+    if (!mounted) return;
+    final community = _communityIndex.getCommunityForChannel(widget.channel);
+    final joined = await joinHashtagFromMessage(
+      context,
+      tag: tag,
+      community: community,
+    );
+    if (!mounted || joined == null) return;
+    final channel = joined.channel;
+    if (channel.index == widget.channel.index &&
+        channel.pskHex == widget.channel.pskHex) {
+      return;
     }
-    return oldest;
+    await openJoinedHashtagChannel(context, joined);
   }
 
   void _clearDividerAtBottom() {
@@ -779,19 +905,26 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
     final layout = _transcriptLayout;
-    final index = layout == null || !loaded()
+    final messages = connector.getChannelMessages(widget.channel);
+    final slots = layout == null
+        ? const <ChannelTimelineSlot>[]
+        : _channelSlots(context, layout, messages, listen: false);
+    final targetId = layout?.entryIdFor(messageId);
+    final index = !loaded() || targetId == null
         ? -1
-        : layout.ids.indexOf(layout.entryIdFor(messageId));
+        : slots.indexWhere(
+            (slot) => slot.notice == null && slot.id == targetId,
+          );
     final found =
         index >= 0 &&
         await scrollListToIndex(
           controller: _scrollController,
           targetIndex: index,
-          itemCount: layout!.length,
+          itemCount: slots.length + (_isLoadingOlder ? 1 : 0),
           isMounted: () => mounted,
         );
     if (!mounted) return;
-    if (!found) {
+    if (!found || targetId == null) {
       showDismissibleSnackBar(
         context,
         content: Text(context.l10n.chatSearch_jumpFailed),
@@ -799,7 +932,7 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
       return;
     }
     _highlightTimer?.cancel();
-    setState(() => _highlightedMessageId = layout.entryIdFor(messageId));
+    setState(() => _highlightedMessageId = targetId);
     _highlightTimer = Timer(const Duration(seconds: 2), () {
       if (mounted) setState(() => _highlightedMessageId = null);
     });
@@ -849,6 +982,16 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
             showChannelNotificationModeSheet(context, muteKey);
           case 'alertWords':
             showChannelAlertWordsSheet(context, widget.channel);
+          case 'gameNotices':
+            final storageId = widget.channel.storageId;
+            final settings = _gameNoticeSettings(context);
+            if (storageId == null || settings == null) break;
+            settings.setChannelGameNotices(
+              storageId,
+              !settings.gameNoticesVisible(storageId),
+            );
+          case 'compression':
+            _openCompressionScreen();
           case 'region':
             openRegionSelectDialog(widget.channel);
           case 'editChannel':
@@ -859,10 +1002,27 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
               onSaved: _onChannelEdited,
             );
           case 'showBookmarks':
-            setState(() {
-              _showBookmarkedOnly = !_showBookmarkedOnly;
-              _selectedIds.clear();
-            });
+            final channelLabel = widget.channel.name.isEmpty
+                ? '#${context.l10n.channels_channelIndex(widget.channel.index)}'
+                : (widget.channel.name.startsWith('#')
+                      ? widget.channel.name
+                      : '#${widget.channel.name}');
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => BookmarksScreen(
+                  initialSourceType: BookmarkSourceType.channel,
+                  initialSourceId:
+                      widget.channel.storageId ??
+                      'slot:${widget.channel.index}',
+                  sourceIdAliases: [
+                    ?widget.channel.storageId,
+                    'slot:${widget.channel.index}',
+                  ],
+                  initialSourceName: channelLabel,
+                ),
+              ),
+            );
           case 'background':
             showChatBackgroundSheet(
               context,
@@ -934,12 +1094,42 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
                 context.l10n.messageFilter_channelToggle,
               ),
             ),
+          // Hidden in a browser that cannot show notifications, as in App
+          // Settings.
+          if (NotificationService().isSupported)
+            PopupMenuItem(
+              value: 'notifications',
+              child: _menuRow(
+                channelNotificationModeIcon(notificationMode),
+                context.l10n.channels_notificationModeTooltip(
+                  channelNotificationModeLabel(context, notificationMode),
+                ),
+              ),
+            ),
+          if (widget.channel.storageId != null &&
+              _gameNoticeSettings(context) != null)
+            PopupMenuItem(
+              value: 'gameNotices',
+              child: _menuRow(
+                _gameNoticeSettings(
+                      context,
+                    )!.gameNoticesVisible(widget.channel.storageId)
+                    ? Icons.check_box
+                    : Icons.check_box_outline_blank,
+                context.l10n.channels_gameNotices,
+              ),
+            ),
           PopupMenuItem(
-            value: 'notifications',
+            value: 'compression',
             child: _menuRow(
-              channelNotificationModeIcon(notificationMode),
-              context.l10n.channels_notificationModeTooltip(
-                channelNotificationModeLabel(context, notificationMode),
+              Icons.compress,
+              context.l10n.chatCompression_label(
+                chatCompressionModeLabel(
+                  context,
+                  context.read<MeshCoreConnector>().channelCompressionMode(
+                    widget.channel.index,
+                  ),
+                ),
               ),
             ),
           ),
@@ -965,9 +1155,8 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
           PopupMenuItem(
             value: 'showBookmarks',
             child: _menuRow(
-              _showBookmarkedOnly ? Icons.bookmark : Icons.bookmark_border,
-              context.l10n.chat_showBookmarks,
-              color: _showBookmarkedOnly ? const Color(0xFFFFE54A) : null,
+              Icons.bookmark_border,
+              context.l10n.bookmarks_title,
             ),
           ),
           PopupMenuItem(
@@ -1214,7 +1403,6 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
                     builder: (context, connector, _) =>
                         _buildParticipantStrip(connector),
                   ),
-                  _buildCompressionSelector(),
                   Expanded(
                     child: ChatBackdrop(
                       contentKey: _messageAreaKey,
@@ -1244,22 +1432,18 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
                           final layout = _transcriptLayoutFor(
                             context,
                             messages,
-                            showBookmarkedOnly: _showBookmarkedOnly,
+                          );
+                          final slots = _channelSlots(
+                            context,
+                            layout,
+                            messages,
                           );
                           // Fewer entries than messages means the message filter
-                          // hid or collapsed some; bookmark filtering is deliberate.
-                          final hidesMessages =
-                              !_showBookmarkedOnly &&
-                              layout.length < messages.length;
+                          // hid or collapsed some.
+                          final hidesMessages = layout.length < messages.length;
                           if (hidesMessages) _scheduleHiddenHistoryBackfill();
 
-                          if (layout.length == 0) {
-                            if (_showBookmarkedOnly) {
-                              return EmptyState(
-                                icon: Icons.bookmark_border,
-                                title: context.l10n.bookmarks_empty,
-                              );
-                            }
+                          if (slots.isEmpty) {
                             final canLoadOlder =
                                 hidesMessages && !_olderHistoryExhausted;
                             return EmptyState(
@@ -1291,12 +1475,16 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
 
                           final urlImagesEnabled = connector
                               .isChannelUrlImagesEnabled(widget.channel.index);
-                          final rowCount = layout.length;
+                          final rowCount = slots.length;
                           final itemCount =
                               rowCount + (_isLoadingOlder ? 1 : 0);
 
-                          // Auto-scroll to bottom if user is already at bottom
-                          final newestEntryId = layout.ids.first;
+                          // Auto-scroll to bottom if user is already at bottom.
+                          // The time is part of the id so an updated chess card
+                          // scrolls when the reader is already at the bottom.
+                          final newestSlot = slots.first;
+                          final newestEntryId =
+                              '${newestSlot.id}@${newestSlot.at.millisecondsSinceEpoch}';
                           final selectionCount = _selectedIds.length;
                           WidgetsBinding.instance.addPostFrameCallback((_) {
                             if (!mounted) return;
@@ -1321,6 +1509,7 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
                           return Stack(
                             children: [
                               ChatZoomWrapper(
+                                enabled: !_selecting,
                                 child: ListView.builder(
                                   reverse: true, // List grows from bottom up
                                   controller: _scrollController,
@@ -1345,15 +1534,36 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
                                         ),
                                       );
                                     }
-                                    final row = layout.rowAt(index, messages);
-                                    final GlobalKey messageKey;
-                                    if (layout.keyedIndices.contains(index)) {
+                                    final slot = slots[index];
+                                    final notice = slot.notice;
+                                    if (notice != null) {
+                                      return _chessNoticeRow(
+                                        context,
+                                        index: index,
+                                        slots: slots,
+                                        notice: notice,
+                                      );
+                                    }
+                                    final layoutIndex = slot.layoutIndex!;
+                                    final row = layout.rowAt(
+                                      layoutIndex,
+                                      messages,
+                                    );
+                                    // Duplicate-id rows use a stable value key
+                                    // (not a fresh GlobalKey) so toggling one
+                                    // row does not remount every visible row.
+                                    final Key messageKey;
+                                    if (layout.keyedIndices.contains(
+                                      layoutIndex,
+                                    )) {
                                       messageKey = _messageKeys.putIfAbsent(
                                         row.id,
                                         GlobalKey.new,
                                       );
                                     } else {
-                                      messageKey = GlobalKey();
+                                      messageKey = ValueKey<String>(
+                                        '${row.id}#dup$index',
+                                      );
                                     }
                                     final dividerId = _unreadDividerMessageId;
                                     final isUnreadAnchor =
@@ -1390,9 +1600,14 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
                                               run: _runAt(
                                                 layout,
                                                 messages,
+                                                slots,
                                                 index,
-                                                rowCount,
                                               ),
+                                            );
+                                          } else if (row.mcoimg != null) {
+                                            bubble = _buildMcoimgBubble(
+                                              row.mcoimg!,
+                                              textScale,
                                             );
                                           } else {
                                             bubble = _buildImageBubble(
@@ -1403,10 +1618,8 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
                                           final startsDay =
                                               index == rowCount - 1 ||
                                               !isSameChatDay(
-                                                layout
-                                                    .rowAt(index + 1, messages)
-                                                    .receivedAt,
-                                                row.receivedAt,
+                                                slots[index + 1].at,
+                                                slot.at,
                                               );
                                           if (row.id == _highlightedMessageId) {
                                             bubble = AnimatedContainer(
@@ -1433,9 +1646,7 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
                                               MeshChatLook.of(
                                                 context,
                                               ).pauseBetween(
-                                                layout
-                                                    .rowAt(index + 1, messages)
-                                                    .receivedAt,
+                                                slots[index + 1].at,
                                                 row.receivedAt,
                                               );
                                           if (isUnreadAnchor ||
@@ -1502,6 +1713,110 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
         },
       ),
   ];
+
+  AppSettingsService? _gameNoticeSettings(BuildContext context) {
+    try {
+      return context.read<AppSettingsService>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  static int _noticesSignature(List<ChessChannelNotice> notices) {
+    var sig = notices.length;
+    for (final notice in notices) {
+      sig = Object.hash(sig, notice.id, notice.at.millisecondsSinceEpoch);
+    }
+    return sig;
+  }
+
+  List<ChannelTimelineSlot> _channelSlots(
+    BuildContext context,
+    _TranscriptLayout layout,
+    List<ChannelMessage> messages, {
+    bool listen = true,
+  }) {
+    final notices = _channelChessNotices(context, listen: listen);
+    final sig = _noticesSignature(notices);
+    if (identical(layout, _cachedSlotsLayout) &&
+        sig == _cachedSlotsNoticesSig &&
+        _cachedSlots != null) {
+      return _cachedSlots!;
+    }
+    final slots = mergeChannelTimeline(
+      rows: [
+        for (var i = 0; i < layout.length; i++)
+          ChannelTimelineRow(
+            at: layout.rowAt(i, messages).receivedAt,
+            id: layout.ids[i],
+          ),
+      ],
+      notices: notices,
+    );
+    _cachedSlots = slots;
+    _cachedSlotsLayout = layout;
+    _cachedSlotsNoticesSig = sig;
+    return slots;
+  }
+
+  /// Chess cards for this channel, or none when the providers this screen's
+  /// tests omit are absent, or when the channel hides game notices.
+  ///
+  /// [listen] is false when this runs outside [build], so a search or unread
+  /// jump can place a message among the cards without subscribing.
+  List<ChessChannelNotice> _channelChessNotices(
+    BuildContext context, {
+    bool listen = true,
+  }) {
+    final storageId = widget.channel.storageId;
+    if (storageId == null) return const [];
+    final ChessService chess;
+    try {
+      chess = listen
+          ? context.watch<ChessService>()
+          : context.read<ChessService>();
+    } on ProviderNotFoundException {
+      return const [];
+    }
+    var visible = true;
+    try {
+      visible = listen
+          ? context.select<AppSettingsService, bool>(
+              (s) => s.gameNoticesVisible(storageId),
+            )
+          : context.read<AppSettingsService>().gameNoticesVisible(storageId);
+    } on ProviderNotFoundException {
+      visible = true;
+    }
+    if (!visible) return const [];
+    return chessChannelNotices(chess.gamesForChannel(storageId));
+  }
+
+  Widget _chessNoticeRow(
+    BuildContext context, {
+    required int index,
+    required List<ChannelTimelineSlot> slots,
+    required ChessChannelNotice notice,
+  }) {
+    final game = context.read<ChessService>().game(
+      notice.channelId,
+      notice.gameId,
+    );
+    final tile = game == null
+        ? const SizedBox.shrink()
+        : ChessChannelNoticeTile(game: game, kind: notice.kind);
+    final startsDay =
+        index == slots.length - 1 ||
+        !isSameChatDay(slots[index + 1].at, slots[index].at);
+    if (!startsDay) return tile;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ChatDaySeparator(day: slots[index].at),
+        tile,
+      ],
+    );
+  }
 
   /// Whether [m] counts toward the unread badge and divider. Filtered
   /// messages don't while the filter hides them here (the connector never
@@ -1588,6 +1903,27 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
     for (final m in messages) {
       if (m.messageId == message.messageId) found = true;
       if (found && _countsAsUnread(m)) count++;
+    }
+    // Binary images that arrived after it are unread again too.
+    if (found) {
+      McoimgMessageStore? mcoimgStore;
+      try {
+        mcoimgStore = context.read<McoimgMessageStore>();
+      } on ProviderNotFoundException {
+        mcoimgStore = null;
+      }
+      for (final image
+          in mcoimgStore?.entriesForChannel(widget.channel.storageId) ??
+              const <McoimgStoredMessage>[]) {
+        if (!image.isOutgoing &&
+            !image.timestamp.isBefore(message.receivedAt) &&
+            !connector.isMcoimgImageHidden(
+              widget.channel.index,
+              image.senderName,
+            )) {
+          count++;
+        }
+      }
     }
     connector.setChannelUnreadCount(widget.channel.index, count);
   }
@@ -1697,12 +2033,20 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
   ChatRun _runAt(
     _TranscriptLayout layout,
     List<ChannelMessage> messages,
+    List<ChannelTimelineSlot> slots,
     int index,
-    int rowCount,
   ) {
     final look = MeshChatLook.of(context);
     if (!look.groupsRuns) return ChatRun.solo;
-    final row = layout.rowAt(index, messages);
+    // [index] counts timeline slots, which include game notices; a notice
+    // between two messages breaks the run.
+    _ChannelChatRow? rowAtSlot(int i) {
+      if (i < 0 || i >= slots.length) return null;
+      final layoutIndex = slots[i].layoutIndex;
+      return layoutIndex == null ? null : layout.rowAt(layoutIndex, messages);
+    }
+
+    final row = rowAtSlot(index)!;
     final message = row.message;
     if (message == null) return ChatRun.solo;
     final dividerId = _unreadDividerMessageId;
@@ -1718,10 +2062,11 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
     }
 
     // The list is reversed: index + 1 is the older row, index - 1 the newer.
+    final older = rowAtSlot(index + 1);
+    final newer = rowAtSlot(index - 1);
     return ChatRun(
-      joinsAbove:
-          index + 1 < rowCount && joins(layout.rowAt(index + 1, messages), row),
-      joinsBelow: index > 0 && joins(row, layout.rowAt(index - 1, messages)),
+      joinsAbove: older != null && joins(older, row),
+      joinsBelow: newer != null && joins(row, newer),
     );
   }
 
@@ -1763,6 +2108,9 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
     final contactShare = voxEnvelope != null
         ? null
         : parseContactShare(message.text);
+    final mcoimgToken = voxEnvelope != null
+        ? null
+        : tryParseMcoimgTextToken(message.text);
     // displayText: the sender's own plaintext for an outgoing OTP message
     // (message.text is the ciphertext on the wire); otherwise the text.
     final baseDisplayText = message.displayText;
@@ -1910,6 +2258,7 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
         ? TextStyle(fontSize: 11 * textScale, color: metaColor)
         : MeshTheme.mono(fontSize: 12 * textScale, color: metaColor);
     final bodyFontSize = discord ? discordBodySize : 14.0;
+    final readOnly = isRadioReadOnly(context.read<MeshCoreConnector>());
 
     Widget buildTextContent() {
       return Row(
@@ -1937,9 +2286,10 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
                 color: textColor.withValues(alpha: 0.72),
               ),
               backgroundColor: colors.background,
-              onSecondaryTap: PlatformInfo.isDesktop
+              onSecondaryTap: PlatformInfo.usesDesktopInput
                   ? () => _showMessageActions(message)
                   : null,
+              onHashtagTap: _onHashtagTap,
             ),
           ),
         ],
@@ -1980,430 +2330,460 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
                   onLongPress: () => _selecting
                       ? _toggleSelected(message)
                       : _showMessageActions(message),
-                  onSecondaryTapUp: PlatformInfo.isDesktop
+                  onSecondaryTapUp: PlatformInfo.usesDesktopInput
                       ? (_) => _showMessageActions(message)
                       : null,
-                  child: MessageBubbleFrame(
+                  child: MessageHoverActions(
                     isOutgoing: layoutOutgoing,
-                    colors: colors,
-                    isBookmarked: message.isBookmarked || _showBookmarkedOnly,
-                    alert: alertWord != null,
-                    compact: gifId != null,
-                    maxWidth: constraints.maxWidth,
-                    run: run,
-                    leading: mircPrefix,
-                    child: AlertWordHighlight(
-                      pattern: alertWord == null ? null : alertPattern,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (alertWord != null && !(showName && !discord))
-                            Padding(
-                              padding: EdgeInsets.only(
-                                left: gifId != null ? 8 : 0,
-                                top: gifId != null ? 4 : 0,
-                                bottom: 4,
+                    onReply: readOnly ? null : () => _setReplyingTo(message),
+                    onMoreOptions: _selecting
+                        ? null
+                        : () => _showMessageActions(message),
+                    child: MessageBubbleFrame(
+                      isOutgoing: layoutOutgoing,
+                      colors: colors,
+                      isBookmarked: message.isBookmarked,
+                      alert: alertWord != null,
+                      compact: gifId != null,
+                      maxWidth: constraints.maxWidth,
+                      run: run,
+                      leading: mircPrefix,
+                      child: AlertWordHighlight(
+                        pattern: alertWord == null ? null : alertPattern,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (alertWord != null && !(showName && !discord))
+                              Padding(
+                                padding: EdgeInsets.only(
+                                  left: gifId != null ? 8 : 0,
+                                  top: gifId != null ? 4 : 0,
+                                  bottom: 4,
+                                ),
+                                child: AlertWordChip(word: alertWord),
                               ),
-                              child: AlertWordChip(word: alertWord),
-                            ),
-                          if (showName && discord) ...[
-                            // Discord's header: the name, the time beside it.
+                            if (showName && discord) ...[
+                              // Discord's header: the name, the time beside it.
+                              Padding(
+                                padding: gifId != null
+                                    ? const EdgeInsets.only(
+                                        left: 8,
+                                        top: 4,
+                                        bottom: 4,
+                                      )
+                                    : EdgeInsets.zero,
+                                child: Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: '${message.senderName}  ',
+                                        style: TextStyle(
+                                          fontSize: 15 * textScale,
+                                          fontWeight: FontWeight.w600,
+                                          color: colors.name ?? textColor,
+                                        ),
+                                      ),
+                                      TextSpan(
+                                        text: formatChatTime(
+                                          context,
+                                          message.timestamp,
+                                        ),
+                                        style: timeStyle,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              if (gifId == null) const SizedBox(height: 2),
+                            ] else if (showName) ...[
+                              Padding(
+                                padding: gifId != null
+                                    ? const EdgeInsets.only(
+                                        left: 8,
+                                        top: 4,
+                                        bottom: 4,
+                                      )
+                                    : EdgeInsets.zero,
+                                child: _withAlertChip(
+                                  alertWord,
+                                  Text(
+                                    log
+                                        ? look.logNick(
+                                            message.senderName,
+                                            time:
+                                                MaterialLocalizations.of(
+                                                  context,
+                                                ).formatTimeOfDay(
+                                                  TimeOfDay.fromDateTime(
+                                                    message.timestamp,
+                                                  ),
+                                                ),
+                                          )
+                                        : message.senderName,
+                                    style: look.logMono
+                                        ? MeshTheme.mono(
+                                            fontSize: 13 * textScale,
+                                            fontWeight: FontWeight.w700,
+                                            color: colors.name ?? textColor,
+                                          )
+                                        : TextStyle(
+                                            fontSize: 13 * textScale,
+                                            fontWeight: FontWeight.w700,
+                                            color: colors.name ?? textColor,
+                                          ),
+                                  ),
+                                ),
+                              ),
+                              if (gifId == null) const SizedBox(height: 2),
+                            ],
+                            if (showFilterBanner)
+                              FilteredMessageBanner(
+                                reason: messageFilterReasonLabel(
+                                  context.l10n,
+                                  message.filterReason,
+                                  message.filterDetail,
+                                ),
+                                color: textColor,
+                                textScale: textScale,
+                                onNotSpam: () => _markNotSpam(message),
+                                onHide: () => _hideFilteredMessage(message),
+                              ),
+                            if (message.replyToMessageId != null) ...[
+                              _buildReplyPreview(message, textScale),
+                              const SizedBox(height: 8),
+                            ],
+                            if (voxEnvelope != null)
+                              VoxVoiceMessageContent(
+                                envelope: voxEnvelope,
+                                isOutgoing: isOutgoing,
+                                textColor: textColor,
+                                channelIndex: widget.channel.index,
+                                sender: isOutgoing
+                                    ? null
+                                    : context
+                                          .read<VoxVoiceService>()
+                                          .contactByName(message.senderName),
+                              )
+                            else if (contactShare != null)
+                              SharedContactCard(
+                                share: contactShare,
+                                isOutgoing: isOutgoing,
+                                textScale: textScale,
+                                textColor: textColor,
+                                metaColor: textColor.withValues(alpha: 0.7),
+                              )
+                            else if (poi != null)
+                              _buildPoiMessage(
+                                context,
+                                poi,
+                                isOutgoing,
+                                textScale,
+                                message.senderName,
+                              )
+                            else if (gifId != null)
+                              Stack(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: GifMessage(
+                                      url:
+                                          'https://media.giphy.com/media/$gifId/giphy.gif',
+                                      backgroundColor: Colors.transparent,
+                                      fallbackTextColor: textColor.withValues(
+                                        alpha: 0.7,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            else if (mcoimgToken != null)
+                              McoimgMessageBubble(
+                                textToken: message.text,
+                                isOutgoing: isOutgoing,
+                                maxSize: 200,
+                                title: isOutgoing ? null : message.senderName,
+                                textScale: textScale,
+                                metaColor: metaColor,
+                              )
+                            else if (urlImagesEnabled)
+                              MessageUrlImageFutureBuilder(
+                                messageId: message.messageId,
+                                text: message.text,
+                                publicGateway: publicIpfsGateway,
+                                builder: (context, snapshot) {
+                                  final imageAttachment = snapshot.data;
+
+                                  if (imageAttachment != null) {
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 4,
+                                          ),
+                                          child: Align(
+                                            alignment: layoutOutgoing
+                                                ? Alignment.centerRight
+                                                : Alignment.centerLeft,
+                                            child: MessageUrlImagePreview(
+                                              imageUrl: imageAttachment,
+                                            ),
+                                          ),
+                                        ),
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: 8,
+                                          ),
+                                          child: TranslatedMessageContent(
+                                            displayText: translatedDisplayText,
+                                            originalText: originalDisplayText,
+                                            style: TextStyle(
+                                              color: textColor,
+                                              fontSize:
+                                                  bodyFontSize * textScale,
+                                            ),
+                                            originalStyle: TextStyle(
+                                              fontSize:
+                                                  bodyFontSize * textScale,
+                                              fontStyle: FontStyle.italic,
+                                              color: textColor.withValues(
+                                                alpha: 0.72,
+                                              ),
+                                            ),
+                                            backgroundColor: colors.background,
+                                            onSecondaryTap:
+                                                PlatformInfo.usesDesktopInput
+                                                ? () => _showMessageActions(
+                                                    message,
+                                                  )
+                                                : null,
+                                            onHashtagTap: _onHashtagTap,
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  }
+
+                                  return buildTextContent();
+                                },
+                              )
+                            else
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (settingsService.settings.loadLinkImages &&
+                                      MessageUrlImageHelper.hasPotentialImageUrl(
+                                        message.text,
+                                      ))
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 4),
+                                      child: Text(
+                                        context.l10n.urlImage_possible,
+                                        style: TextStyle(
+                                          color: metaColor,
+                                          fontSize: 12 * textScale,
+                                        ),
+                                      ),
+                                    ),
+                                  buildTextContent(),
+                                ],
+                              ),
+                            if (displayPath.isNotEmpty && !metaBelow) ...[
+                              const SizedBox(height: 3),
+                              Padding(
+                                padding: gifId != null
+                                    ? const EdgeInsets.symmetric(horizontal: 8)
+                                    : EdgeInsets.zero,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _RouteRegionChips(
+                                      sameLine: regionOnHopsLine,
+                                      children: [
+                                        RouteChip(
+                                          isDirect:
+                                              (pathMessage.pathLength ?? -1) >=
+                                              0,
+                                          hops: displayHopCount,
+                                        ),
+                                        if (message.region?.isNotEmpty ?? false)
+                                          Padding(
+                                            padding: regionOnHopsLine
+                                                ? EdgeInsets.zero
+                                                : const EdgeInsets.only(top: 2),
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 6,
+                                                    vertical: 2,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color:
+                                                    scheme.surfaceContainerHigh,
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                      MeshRadii.xs,
+                                                    ),
+                                                border: Border.all(
+                                                  color: scheme.outlineVariant,
+                                                ),
+                                              ),
+                                              child: Text(
+                                                _displayRegion(message.region!),
+                                                style: MeshTheme.mono(
+                                                  fontSize: 12 * textScale,
+                                                  color: metaColor,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    if (enableTracing) ...[
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          context.l10n.channels_via(
+                                            _formatPathPrefixes(
+                                              displayPath,
+                                              displayPathHashWidth,
+                                            ),
+                                          ),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: MeshTheme.mono(
+                                            fontSize: 12 * textScale,
+                                            color: metaColor,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                            if (showRepeaterPath)
+                              _buildRepeaterPath(
+                                message: message,
+                                voxEnvelope: voxEnvelope,
+                                path: displayPath,
+                                hashWidth: displayPathHashWidth,
+                                color: metaColor,
+                                textScale: textScale,
+                                padSides: gifId != null,
+                              )
+                            else if (voxEnvelope != null && !isOutgoing)
+                              _buildMediaMeshHops(
+                                voxEnvelope: voxEnvelope,
+                                color: metaColor,
+                                textScale: textScale,
+                                padSides: gifId != null,
+                              ),
+                            const SizedBox(height: 3),
                             Padding(
                               padding: gifId != null
                                   ? const EdgeInsets.only(
                                       left: 8,
-                                      top: 4,
+                                      right: 8,
                                       bottom: 4,
                                     )
                                   : EdgeInsets.zero,
-                              child: Text.rich(
-                                TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: '${message.senderName}  ',
-                                      style: TextStyle(
-                                        fontSize: 15 * textScale,
-                                        fontWeight: FontWeight.w600,
-                                        color: colors.name ?? textColor,
-                                      ),
-                                    ),
-                                    TextSpan(
-                                      text: formatChatTime(
+                              child: Wrap(
+                                spacing: 4,
+                                runSpacing: 2,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  if (showTime)
+                                    Text(
+                                      formatChatTime(
                                         context,
                                         message.timestamp,
                                       ),
                                       style: timeStyle,
                                     ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            if (gifId == null) const SizedBox(height: 2),
-                          ] else if (showName) ...[
-                            Padding(
-                              padding: gifId != null
-                                  ? const EdgeInsets.only(
-                                      left: 8,
-                                      top: 4,
-                                      bottom: 4,
-                                    )
-                                  : EdgeInsets.zero,
-                              child: _withAlertChip(
-                                alertWord,
-                                Text(
-                                  log
-                                      ? look.logNick(
-                                          message.senderName,
-                                          time:
-                                              MaterialLocalizations.of(
-                                                context,
-                                              ).formatTimeOfDay(
-                                                TimeOfDay.fromDateTime(
-                                                  message.timestamp,
-                                                ),
-                                              ),
-                                        )
-                                      : message.senderName,
-                                  style: look.logMono
-                                      ? MeshTheme.mono(
-                                          fontSize: 13 * textScale,
-                                          fontWeight: FontWeight.w700,
-                                          color: colors.name ?? textColor,
-                                        )
-                                      : TextStyle(
-                                          fontSize: 13 * textScale,
-                                          fontWeight: FontWeight.w700,
-                                          color: colors.name ?? textColor,
-                                        ),
-                                ),
-                              ),
-                            ),
-                            if (gifId == null) const SizedBox(height: 2),
-                          ],
-                          if (showFilterBanner)
-                            FilteredMessageBanner(
-                              reason: messageFilterReasonLabel(
-                                context.l10n,
-                                message.filterReason,
-                                message.filterDetail,
-                              ),
-                              color: textColor,
-                              textScale: textScale,
-                              onNotSpam: () => _markNotSpam(message),
-                              onHide: () => _hideFilteredMessage(message),
-                            ),
-                          if (message.replyToMessageId != null) ...[
-                            _buildReplyPreview(message, textScale),
-                            const SizedBox(height: 8),
-                          ],
-                          if (voxEnvelope != null)
-                            VoxVoiceMessageContent(
-                              envelope: voxEnvelope,
-                              isOutgoing: isOutgoing,
-                              textColor: textColor,
-                              channelIndex: widget.channel.index,
-                              sender: isOutgoing
-                                  ? null
-                                  : context
-                                        .read<VoxVoiceService>()
-                                        .contactByName(message.senderName),
-                            )
-                          else if (contactShare != null)
-                            SharedContactCard(
-                              share: contactShare,
-                              isOutgoing: isOutgoing,
-                              textScale: textScale,
-                              textColor: textColor,
-                              metaColor: textColor.withValues(alpha: 0.7),
-                            )
-                          else if (poi != null)
-                            _buildPoiMessage(
-                              context,
-                              poi,
-                              isOutgoing,
-                              textScale,
-                              message.senderName,
-                            )
-                          else if (gifId != null)
-                            Stack(
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: GifMessage(
-                                    url:
-                                        'https://media.giphy.com/media/$gifId/giphy.gif',
-                                    backgroundColor: Colors.transparent,
-                                    fallbackTextColor: textColor.withValues(
-                                      alpha: 0.7,
+                                  if (message.isEdited)
+                                    Text(
+                                      context.l10n.chat_edited,
+                                      style: timeStyle,
                                     ),
-                                  ),
-                                ),
-                              ],
-                            )
-                          else if (urlImagesEnabled)
-                            MessageUrlImageFutureBuilder(
-                              messageId: message.messageId,
-                              text: message.text,
-                              publicGateway: publicIpfsGateway,
-                              builder: (context, snapshot) {
-                                final imageAttachment = snapshot.data;
-
-                                if (imageAttachment != null) {
-                                  return Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 4,
-                                        ),
-                                        child: Align(
-                                          alignment: layoutOutgoing
-                                              ? Alignment.centerRight
-                                              : Alignment.centerLeft,
-                                          child: MessageUrlImagePreview(
-                                            imageUrl: imageAttachment,
-                                          ),
-                                        ),
-                                      ),
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 8),
-                                        child: TranslatedMessageContent(
-                                          displayText: translatedDisplayText,
-                                          originalText: originalDisplayText,
-                                          style: TextStyle(
-                                            color: textColor,
-                                            fontSize: bodyFontSize * textScale,
-                                          ),
-                                          originalStyle: TextStyle(
-                                            fontSize: bodyFontSize * textScale,
-                                            fontStyle: FontStyle.italic,
-                                            color: textColor.withValues(
-                                              alpha: 0.72,
-                                            ),
-                                          ),
-                                          backgroundColor: colors.background,
-                                          onSecondaryTap: PlatformInfo.isDesktop
-                                              ? () =>
-                                                    _showMessageActions(message)
-                                              : null,
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                }
-
-                                return buildTextContent();
-                              },
-                            )
-                          else
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (settingsService.settings.loadLinkImages &&
-                                    MessageUrlImageHelper.hasPotentialImageUrl(
-                                      message.text,
-                                    ))
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 4),
-                                    child: Text(
-                                      context.l10n.urlImage_possible,
-                                      style: TextStyle(
-                                        color: metaColor,
-                                        fontSize: 12 * textScale,
-                                      ),
+                                  if (message.hasFutureTimestamp)
+                                    FutureTimestampIndicator(
+                                      size: 16 * textScale,
                                     ),
-                                  ),
-                                buildTextContent(),
-                              ],
-                            ),
-                          if (displayPath.isNotEmpty && !metaBelow) ...[
-                            const SizedBox(height: 3),
-                            Padding(
-                              padding: gifId != null
-                                  ? const EdgeInsets.symmetric(horizontal: 8)
-                                  : EdgeInsets.zero,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _RouteRegionChips(
-                                    sameLine: regionOnHopsLine,
-                                    children: [
-                                      RouteChip(
-                                        isDirect:
-                                            (pathMessage.pathLength ?? -1) >= 0,
-                                        hops: displayHopCount,
-                                      ),
-                                      if (message.region?.isNotEmpty ?? false)
-                                        Padding(
-                                          padding: regionOnHopsLine
-                                              ? EdgeInsets.zero
-                                              : const EdgeInsets.only(top: 2),
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color:
-                                                  scheme.surfaceContainerHigh,
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                    MeshRadii.xs,
-                                                  ),
-                                              border: Border.all(
-                                                color: scheme.outlineVariant,
-                                              ),
-                                            ),
-                                            child: Text(
-                                              _displayRegion(message.region!),
-                                              style: MeshTheme.mono(
-                                                fontSize: 12 * textScale,
-                                                color: metaColor,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                  if (enableTracing) ...[
-                                    const SizedBox(width: 4),
-                                    Flexible(
-                                      child: Text(
-                                        context.l10n.channels_via(
-                                          _formatPathPrefixes(
-                                            displayPath,
-                                            displayPathHashWidth,
-                                          ),
-                                        ),
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: MeshTheme.mono(
-                                          fontSize: 12 * textScale,
+                                  if (showCompressionIndicator &&
+                                      message.isSmazCompressed)
+                                    CompressionIndicator(
+                                      size: 14 * textScale,
+                                      color: metaColor,
+                                    ),
+                                  if (enableTracing &&
+                                      !isOutgoing &&
+                                      message.repeatCount > 0)
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.repeat,
+                                          size: 14 * textScale,
                                           color: metaColor,
                                         ),
+                                        const SizedBox(width: 2),
+                                        Text(
+                                          '${message.repeatCount}',
+                                          style: MeshTheme.mono(
+                                            fontSize: 12 * textScale,
+                                            color: metaColor,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  // Slick-UI: mirrors chat_screen.dart's DM
+                                  // bubble — see Message.chunkIndex/chunkTotal
+                                  // (ChannelMessage carries the same fields).
+                                  if (isOutgoing &&
+                                      !metaBelow &&
+                                      message.status ==
+                                          ChannelMessageStatus.pending &&
+                                      message.chunkTotal != null &&
+                                      message.chunkTotal! > 1)
+                                    Text(
+                                      '${(message.chunkIndex ?? 0) + 1}/${message.chunkTotal}',
+                                      style: MeshTheme.mono(
+                                        fontSize: 9.5 * textScale,
+                                        color: metaColor,
                                       ),
                                     ),
-                                  ],
+                                  if (isOutgoing && !metaBelow)
+                                    MessageStatusIcon(
+                                      size: 16 * textScale,
+                                      isAcked: false,
+                                      isChannel: true,
+                                      repeatCount: message.repeatCount,
+                                      resendProgress: context
+                                          .read<MeshCoreConnector>()
+                                          .channelResendProgress(
+                                            message.messageId,
+                                          ),
+                                      hopShortfall: context
+                                          .read<MeshCoreConnector>()
+                                          .channelHopShortfall(
+                                            message.messageId,
+                                          ),
+                                      isPending:
+                                          message.status ==
+                                          ChannelMessageStatus.pending,
+                                      isFailed:
+                                          message.status ==
+                                          ChannelMessageStatus.failed,
+                                      onColor: metaColor,
+                                    ),
                                 ],
                               ),
                             ),
                           ],
-                          if (showRepeaterPath)
-                            _buildRepeaterPath(
-                              message: message,
-                              voxEnvelope: voxEnvelope,
-                              path: displayPath,
-                              hashWidth: displayPathHashWidth,
-                              color: metaColor,
-                              textScale: textScale,
-                              padSides: gifId != null,
-                            )
-                          else if (voxEnvelope != null && !isOutgoing)
-                            _buildMediaMeshHops(
-                              voxEnvelope: voxEnvelope,
-                              color: metaColor,
-                              textScale: textScale,
-                              padSides: gifId != null,
-                            ),
-                          const SizedBox(height: 3),
-                          Padding(
-                            padding: gifId != null
-                                ? const EdgeInsets.only(
-                                    left: 8,
-                                    right: 8,
-                                    bottom: 4,
-                                  )
-                                : EdgeInsets.zero,
-                            child: Wrap(
-                              spacing: 4,
-                              runSpacing: 2,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                if (showTime)
-                                  Text(
-                                    formatChatTime(context, message.timestamp),
-                                    style: timeStyle,
-                                  ),
-                                if (message.isEdited)
-                                  Text(
-                                    context.l10n.chat_edited,
-                                    style: timeStyle,
-                                  ),
-                                if (message.hasFutureTimestamp)
-                                  FutureTimestampIndicator(
-                                    size: 16 * textScale,
-                                  ),
-                                if (showCompressionIndicator &&
-                                    message.isSmazCompressed)
-                                  CompressionIndicator(
-                                    size: 14 * textScale,
-                                    color: metaColor,
-                                  ),
-                                if (enableTracing &&
-                                    !isOutgoing &&
-                                    message.repeatCount > 0)
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.repeat,
-                                        size: 14 * textScale,
-                                        color: metaColor,
-                                      ),
-                                      const SizedBox(width: 2),
-                                      Text(
-                                        '${message.repeatCount}',
-                                        style: MeshTheme.mono(
-                                          fontSize: 12 * textScale,
-                                          color: metaColor,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                // Slick-UI: mirrors chat_screen.dart's DM
-                                // bubble — see Message.chunkIndex/chunkTotal
-                                // (ChannelMessage carries the same fields).
-                                if (isOutgoing &&
-                                    !metaBelow &&
-                                    message.status ==
-                                        ChannelMessageStatus.pending &&
-                                    message.chunkTotal != null &&
-                                    message.chunkTotal! > 1)
-                                  Text(
-                                    '${(message.chunkIndex ?? 0) + 1}/${message.chunkTotal}',
-                                    style: MeshTheme.mono(
-                                      fontSize: 9.5 * textScale,
-                                      color: metaColor,
-                                    ),
-                                  ),
-                                if (isOutgoing && !metaBelow)
-                                  MessageStatusIcon(
-                                    size: 16 * textScale,
-                                    isAcked: false,
-                                    isChannel: true,
-                                    repeatCount: message.repeatCount,
-                                    resendProgress: context
-                                        .read<MeshCoreConnector>()
-                                        .channelResendProgress(
-                                          message.messageId,
-                                        ),
-                                    hopShortfall: context
-                                        .read<MeshCoreConnector>()
-                                        .channelHopShortfall(message.messageId),
-                                    isPending:
-                                        message.status ==
-                                        ChannelMessageStatus.pending,
-                                    isFailed:
-                                        message.status ==
-                                        ChannelMessageStatus.failed,
-                                    onColor: metaColor,
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -2473,9 +2853,7 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
     if (_selecting) {
       return _buildSelectableRow(message, body);
     }
-    if (!isOutgoing &&
-        !PlatformInfo.isDesktop &&
-        !isRadioReadOnly(context.read<MeshCoreConnector>())) {
+    if (!isOutgoing && !PlatformInfo.isDesktop && !readOnly) {
       return _SwipeReplyBubble(
         maxSwipeOffset: maxSwipeOffset,
         replySwipeThreshold: replySwipeThreshold,
@@ -3345,9 +3723,8 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
   /// `State`'s) — `watch` asserts on that.
   _TranscriptLayout _transcriptLayoutFor(
     BuildContext context,
-    List<ChannelMessage> messages, {
-    bool showBookmarkedOnly = false,
-  }) {
+    List<ChannelMessage> messages,
+  ) {
     ReceivedImageStore? store;
     try {
       store = context.watch<ReceivedImageStore>();
@@ -3370,13 +3747,43 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
         filter?.settings.displayMode ?? FilterDisplayMode.placeholder;
     final filterActive =
         filter?.isChannelFiltered(_messageFilterChannelId) ?? true;
+    McoimgMessageStore? mcoimgStore;
+    try {
+      mcoimgStore = context.watch<McoimgMessageStore>();
+    } on ProviderNotFoundException {
+      mcoimgStore = null;
+    }
+    final channelId = widget.channel.storageId;
+    if (mcoimgStore != null && channelId != null) {
+      unawaited(mcoimgStore.ensureChannelLoaded(channelId));
+    }
+    // Only sender rules apply to images; while the filter is active for this
+    // channel, images from a blocked sender are left out of the transcript.
+    final mcoimgEntries = mcoimgStore == null
+        ? const <McoimgStoredMessage>[]
+        : [
+            for (final entry in mcoimgStore.entriesForChannel(channelId))
+              if (!(filterActive &&
+                  !entry.isOutgoing &&
+                  filter?.senderRuleVerdict(
+                        channelId: _messageFilterChannelId,
+                        sender: entry.senderName,
+                      ) !=
+                      null))
+                entry,
+          ];
+    // Any add, removal or status change, and which images a sender rule
+    // hides (rules can change without any text message changing).
+    _mcoimgStoreVersion = Object.hash(
+      mcoimgStore?.revision ?? 0,
+      Object.hashAll(mcoimgEntries.map((entry) => entry.rowId)),
+    );
     // Spam / Not spam replace a message in place (same list, length and
     // ends), so the memo also keys on which messages are filtered.
     final filterVersion = Object.hash(
       displayMode,
       filterActive,
       _revealVersion,
-      showBookmarkedOnly,
       _filteredMessagesSignature(messages),
       Object.hashAll(
         messages
@@ -3385,26 +3792,25 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
       ),
     );
     final cached = _transcriptLayout;
-    if (!showBookmarkedOnly &&
-        cached != null &&
+    if (cached != null &&
         cached.matches(
           messages,
           _imageStoreVersion,
+          _mcoimgStoreVersion,
           widget.channel.index,
           filterVersion,
         )) {
       return cached;
     }
-    final displayedMessages = showBookmarkedOnly
-        ? messages.where((message) => message.isBookmarked).toList()
-        : messages;
-    final images = store == null || showBookmarkedOnly
+    final images = store == null
         ? const <ReceivedImageEntry>[]
         : store.entriesForChannel(widget.channel.storageId);
     final layout = _TranscriptLayout.build(
-      messages: displayedMessages,
+      messages: messages,
       images: images,
+      mcoimg: mcoimgEntries,
       imageVersion: _imageStoreVersion,
+      mcoimgVersion: _mcoimgStoreVersion,
       channelIndex: widget.channel.index,
       filterVersion: filterVersion,
       displayMode: displayMode,
@@ -3469,9 +3875,135 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
     return Object.hash(count, hash);
   }
 
-  /// Bubble for one AEIC image, following the GIF-message precedent: minimal
-  /// chrome, the renderer owns every state (receiving / decoding / failed) and
-  /// the mandatory AI-reconstruction label.
+  /// Bubble for one binary MCOimg channel image: sender, picture, and the
+  /// route/time/status row text messages show.
+  Widget _buildMcoimgBubble(McoimgStoredMessage message, double textScale) {
+    final scheme = Theme.of(context).colorScheme;
+    final isOutgoing = message.isOutgoing;
+    final bubbleTheme = MeshBubbleTheme.of(context);
+    final textColor = isOutgoing ? bubbleTheme.meInk : scheme.onSurface;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        mainAxisAlignment: isOutgoing
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (!isOutgoing) ...[
+            _buildAvatar(message.senderName, textScale),
+            const SizedBox(width: 6),
+          ],
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: isOutgoing ? bubbleTheme.me : scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(MeshRadii.lg),
+                border: Border.all(
+                  color: isOutgoing
+                      ? bubbleTheme.meBorder
+                      : scheme.outlineVariant,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!isOutgoing)
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        left: 4,
+                        top: 2,
+                        bottom: 4,
+                      ),
+                      child: Text(
+                        message.senderName,
+                        style: TextStyle(
+                          fontSize: 13 * textScale,
+                          fontWeight: FontWeight.w700,
+                          color: textColor,
+                        ),
+                      ),
+                    ),
+                  McoimgMessageBubble(
+                    binaryPayload: message.payload,
+                    isOutgoing: isOutgoing,
+                    maxSize: 200,
+                    title: isOutgoing ? null : message.senderName,
+                    timestamp: message.timestamp,
+                    status: message.status,
+                    hopCount: message.hopCount,
+                    snrRaw: message.snrRaw,
+                    textScale: textScale,
+                    metaColor: textColor.withValues(alpha: 0.65),
+                    onRetry:
+                        (message.status == McoimgMessageStatus.failed ||
+                                message.status ==
+                                    McoimgMessageStatus.unconfirmed) &&
+                            !_mcoimgRetrying.contains(message.rowId)
+                        ? () => _retryMcoimg(message)
+                        : null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// A failed image send: resend the same image with a fresh nonce if it
+  /// still fits; the resend has its own row, so the failed one goes.
+  Future<void> _retryMcoimg(McoimgStoredMessage message) async {
+    // One resend at a time per row: a second tap while the radio is still
+    // answering would put a second copy on air.
+    if (!_mcoimgRetrying.add(message.rowId)) return;
+    setState(() {});
+    try {
+      if (!ensureRadioConnected(context)) return;
+      final store = context.read<McoimgMessageStore>();
+      final resent = await resendMcoimgChannelImage(
+        context: context,
+        connector: context.read<MeshCoreConnector>(),
+        store: store,
+        channel: widget.channel,
+        payload: message.payload,
+      );
+      if (resent) store.remove(message.rowId);
+    } finally {
+      _mcoimgRetrying.remove(message.rowId);
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _openMcoimgEditor() async {
+    final connector = context.read<MeshCoreConnector>();
+    if (!ensureRadioConnected(context)) return;
+    final store = context.read<McoimgMessageStore>();
+    final codec = _imageCodec;
+    await startMcoimgChannelFlow(
+      context: context,
+      connector: connector,
+      store: store,
+      channel: widget.channel,
+      // An imported picture can go as a photo when the photo codec is ready.
+      sendAsPhoto:
+          codec != null && codec.availability == ImageCodecAvailability.ready
+          ? (bytes) async {
+              final result = await showImageSendPreviewSheet(
+                context: context,
+                imageBytes: bytes,
+                originalFileBytes: bytes.length,
+                codec: codec,
+              );
+              if (result == null || !mounted) return;
+              await _sendImage(connector, result, sourceBytes: bytes);
+            }
+          : null,
+    );
+  }
+
   Widget _buildImageBubble(ReceivedImageEntry entry, double textScale) {
     final scheme = Theme.of(context).colorScheme;
     final isOutgoing = entry.isOutgoing;
@@ -3529,116 +4061,125 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
             const SizedBox(width: 6),
           ],
           Flexible(
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color:
-                    otpColors?.fill ??
-                    (isOutgoing ? bubbleTheme.me : scheme.surfaceContainerLow),
-                borderRadius: BorderRadius.circular(MeshRadii.lg),
-                border: Border.all(
+            child: MessageHoverActions(
+              isOutgoing: isOutgoing,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              onMoreOptions: _selecting ? null : () => _showImageActions(entry),
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
                   color:
-                      otpColors?.outline ??
+                      otpColors?.fill ??
                       (isOutgoing
-                          ? bubbleTheme.meBorder
-                          : scheme.outlineVariant),
-                  width: 1,
+                          ? bubbleTheme.me
+                          : scheme.surfaceContainerLow),
+                  borderRadius: BorderRadius.circular(MeshRadii.lg),
+                  border: Border.all(
+                    color:
+                        otpColors?.outline ??
+                        (isOutgoing
+                            ? bubbleTheme.meBorder
+                            : scheme.outlineVariant),
+                    width: 1,
+                  ),
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (!isOutgoing)
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        left: 8,
-                        top: 4,
-                        bottom: 4,
-                      ),
-                      child: Text(
-                        _imageSenderLabel(entry),
-                        style: TextStyle(
-                          fontSize: 13 * textScale,
-                          fontWeight: FontWeight.w700,
-                          color: textColor,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (!isOutgoing)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          left: 8,
+                          top: 4,
+                          bottom: 4,
                         ),
-                      ),
-                    ),
-                  ReceivedImageMessage(
-                    streamId: entry.streamId,
-                    isOutgoing: isOutgoing,
-                    fallbackTextColor: textColor,
-                    // The placeholder's "no model installed" tap: AI sketch
-                    // HD's setup, the only kind of AI sketch this app draws.
-                    onOpenCodecSettings: () => AeicHdScreen.open(context),
-                    codecSupported: AeicHdService.instance.supported,
-                  ),
-                  AeicHdResumeControls(
-                    entry: entry,
-                    onAskForRest: () => _askForRest(entry),
-                    color: metaColor,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(
-                      left: 8,
-                      right: 8,
-                      bottom: 4,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          formatChatTime(context, entry.firstSeen),
-                          style: MeshTheme.mono(
-                            fontSize: 12 * textScale,
-                            color: metaColor,
+                        child: Text(
+                          _imageSenderLabel(entry),
+                          style: TextStyle(
+                            fontSize: 13 * textScale,
+                            fontWeight: FontWeight.w700,
+                            color: textColor,
                           ),
                         ),
-                        if (isOutgoing) ...[
-                          const SizedBox(width: 4),
-                          // Same status as channel text: repeats heard, here
-                          // for the least-heard data chunk.
-                          MessageStatusIcon(
-                            size: 16 * textScale,
-                            isAcked: false,
-                            isChannel: true,
-                            repeatCount: entry.minDataChunkEchoes ?? 0,
-                            resendProgress: context
-                                .watch<MeshCoreConnector>()
-                                .imageResendProgress(
-                                  entry.channelIndex,
-                                  entry.imgId,
-                                ),
-                            onColor: metaColor,
-                          ),
-                        ],
-                      ],
+                      ),
+                    ReceivedImageMessage(
+                      streamId: entry.streamId,
+                      isOutgoing: isOutgoing,
+                      fallbackTextColor: textColor,
+                      // The placeholder's "no model installed" tap: AI sketch
+                      // HD's setup, the only kind of AI sketch this app draws.
+                      onOpenCodecSettings: () => AeicHdScreen.open(context),
+                      codecSupported: AeicHdService.instance.supported,
                     ),
-                  ),
-                  if (entry.reactions.isNotEmpty)
+                    AeicHdResumeControls(
+                      entry: entry,
+                      onAskForRest: () => _askForRest(entry),
+                      color: metaColor,
+                    ),
                     Padding(
                       padding: const EdgeInsets.only(
                         left: 8,
                         right: 8,
-                        bottom: 6,
+                        bottom: 4,
                       ),
-                      child: ReactionChips(
-                        reactions: entry.reactions,
-                        onTap: (_) =>
-                            _showReactionsReport(_imageReactionList(entry)),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            formatChatTime(context, entry.firstSeen),
+                            style: MeshTheme.mono(
+                              fontSize: 12 * textScale,
+                              color: metaColor,
+                            ),
+                          ),
+                          if (isOutgoing) ...[
+                            const SizedBox(width: 4),
+                            // Same status as channel text: repeats heard, here
+                            // for the least-heard data chunk.
+                            MessageStatusIcon(
+                              size: 16 * textScale,
+                              isAcked: false,
+                              isChannel: true,
+                              repeatCount: entry.minDataChunkEchoes ?? 0,
+                              resendProgress: context
+                                  .watch<MeshCoreConnector>()
+                                  .imageResendProgress(
+                                    entry.channelIndex,
+                                    entry.imgId,
+                                  ),
+                              onColor: metaColor,
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                ],
+                    if (entry.reactions.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          left: 8,
+                          right: 8,
+                          bottom: 6,
+                        ),
+                        child: ReactionChips(
+                          reactions: entry.reactions,
+                          onTap: (_) =>
+                              _showReactionsReport(_imageReactionList(entry)),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
         ],
       ),
     );
-    return GestureDetector(
-      onLongPress: () => _showImageActions(entry),
-      onSecondaryTap: () => _showImageActions(entry),
-      child: bubble,
+    return RightClickMenuArea(
+      child: GestureDetector(
+        onLongPress: () => _showImageActions(entry),
+        onSecondaryTap: () => _showImageActions(entry),
+        child: bubble,
+      ),
     );
   }
 
@@ -4034,57 +4575,67 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
     );
   }
 
-  /// The @ picker's names: who wrote in the messages on screen, newest
-  /// first, then the rest of the stored history.
-  List<String> _mentionNames() {
-    final names = <String>{};
-    final messages = context.read<MeshCoreConnector>().getChannelMessages(
-      widget.channel,
-    );
-    for (final m in messages.reversed) {
-      final name = m.senderName.trim();
-      if (!m.isOutgoing && name.isNotEmpty) names.add(name);
-    }
-    names.addAll(_storedSenders);
-    return names.toList();
-  }
-
   /// The `@[name] ` prefix a reply prepends to the outgoing text.
   static String _replyPrefix(ChannelMessage replyTo) =>
       '@[${replyTo.senderName}] ';
 
+  List<MentionCandidate> _mentionCandidates() {
+    final connector = context.read<MeshCoreConnector>();
+    final preferred = <String>[];
+    final seen = <String>{};
+    for (final message
+        in connector.getChannelMessages(widget.channel).reversed) {
+      if (message.isOutgoing) continue;
+      final name = message.senderName.trim();
+      if (name.isEmpty || !seen.add(name.toLowerCase())) continue;
+      preferred.add(name);
+      if (preferred.length >= 24) break;
+    }
+    // Then those who wrote here before the loaded history.
+    for (final name in _storedSenders) {
+      if (preferred.length >= 48) break;
+      if (name.trim().isEmpty || !seen.add(name.trim().toLowerCase())) continue;
+      preferred.add(name.trim());
+    }
+    return buildMentionCandidates(
+      preferred: preferred,
+      others: [for (final contact in connector.contacts) contact.name],
+      excludeName: connector.selfName,
+      preferredSubtitle: context.l10n.mention_recent,
+    );
+  }
+
   /// Compression is stored on this phone under the channel's storage ID, so
   /// it can change while the radio is offline, but not before the slot has
   /// one.
-  Widget _buildCompressionSelector() {
+  void _openCompressionScreen() {
     final slot = widget.channel.index;
-    return Consumer2<MeshCoreConnector, AppSettingsService>(
-      builder: (context, connector, settingsService, _) => ListenableBuilder(
-        listenable: ChatCompressionStrip.instance,
-        builder: (context, _) {
-          // Hidden unless App Settings › Messaging turns it on, or this channel
-          // already compresses.
-          if (!ChatCompressionStrip.instance.showFor(
-            connector.channelCompressionMode(slot),
-          )) {
-            return const SizedBox.shrink();
-          }
-          final hasStorageId = connector.channelIdForSlot(slot) != null;
-          return ChatCompressionSelector(
-            mode: connector.channelCompressionMode(slot),
-            enabled: hasStorageId,
-            disabledReason: hasStorageId
-                ? null
-                : context.l10n.chatCompression_noStorageId,
-            profiles: settingsService.settings.cyr2latProfiles,
-            profileId: connector.getChannelCyr2LatProfileId(slot),
-            defaultProfileId: settingsService.settings.selectedCyr2latProfileId,
-            onModeChanged: (mode) =>
-                connector.setChannelCompressionMode(slot, mode),
-            onProfileChanged: (id) =>
-                connector.setChannelCyr2LatProfileId(slot, id),
-          );
-        },
+    final connector = context.read<MeshCoreConnector>();
+    final settingsService = context.read<AppSettingsService>();
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ChatCompressionScreen(
+          listenable: Listenable.merge([connector, settingsService]),
+          read: () {
+            final hasStorageId = connector.channelIdForSlot(slot) != null;
+            return ChatCompressionState(
+              mode: connector.channelCompressionMode(slot),
+              enabled: hasStorageId,
+              disabledReason: hasStorageId
+                  ? null
+                  : context.l10n.chatCompression_noStorageId,
+              profiles: settingsService.settings.cyr2latProfiles,
+              profileId: connector.getChannelCyr2LatProfileId(slot),
+              defaultProfileId:
+                  settingsService.settings.selectedCyr2latProfileId,
+            );
+          },
+          onModeChanged: (mode) =>
+              connector.setChannelCompressionMode(slot, mode),
+          onProfileChanged: (id) =>
+              connector.setChannelCyr2LatProfileId(slot, id),
+        ),
       ),
     );
   }
@@ -4140,6 +4691,7 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
           : null,
       onSend: _sendMessage,
       sendTooltip: context.l10n.chat_sendMessage,
+      mentionCandidates: () => _mentionCandidates(),
       hintTarget: widget.channel.name.startsWith('#')
           ? widget.channel.name
           : '#${widget.channel.name}',
@@ -4168,15 +4720,7 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
               .sendClipToChannel(widget.channel, clip, caption: text),
         ),
       ),
-      header: [
-        // Type "@": everyone who has written here, narrowed as you type.
-        MentionPicker(
-          controller: _textController,
-          names: _mentionNames,
-          avatarBuilder: (name) => _buildAvatar(name, 1.0, size: 36),
-        ),
-        if (_imageSendTotal > 0) _buildImageSendProgress(scheme),
-      ],
+      header: [if (_imageSendTotal > 0) _buildImageSendProgress(scheme)],
       replyPreview: replyTo == null
           ? null
           : Builder(
@@ -4223,6 +4767,11 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
               icon: Icons.cloud_upload_outlined,
               label: context.l10n.chat_sendImageIpfs,
             ),
+          ChatComposerAction(
+            id: 'mcoimg',
+            icon: Icons.draw_outlined,
+            label: context.l10n.mcoimg_drawAction,
+          ),
           if (hasShareableLocation(
             connector.selfLatitude,
             connector.selfLongitude,
@@ -4280,6 +4829,8 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
             showChatGifPicker(context, _textController);
           case 'ipfs-image':
             _sendImageViaIpfs();
+          case 'mcoimg':
+            _openMcoimgEditor();
           case 'send-my-location':
             _shareMyLocation(context.read<MeshCoreConnector>());
           case 'share-contact':
@@ -4350,17 +4901,25 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
       if (!ensureRadioConnected(context)) return;
       if (!_sendGuard.checkCooldown(context)) return;
       final connector = context.read<MeshCoreConnector>();
-      final text = message.otpPlaintext ?? message.text;
+      // The reply or mention prefix goes again too, as it went the first
+      // time (fullText puts back what storage split off).
+      final text = message.otpPlaintext ?? message.fullText;
       if (text.trim().isEmpty) return;
       if (message.status == ChannelMessageStatus.failed) {
         await connector.deleteChannelMessage(message);
         if (!mounted) return;
       }
-      await connector.sendChannelMessage(
-        widget.channel,
-        text,
-        region: message.region,
+      // Like a typed send: a radio that never confirms marks the message
+      // failed; the error is logged, not thrown at the screen.
+      dispatchChatSend(
+        connector.sendChannelMessage(
+          widget.channel,
+          text,
+          region: message.region,
+        ),
+        logTag: 'ChannelChat',
       );
+      _sendGuard.markDispatched();
     });
   }
 
@@ -4437,14 +4996,17 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
       _cancelReply();
     }
     _textFieldFocusNode.requestFocus();
-    connector.sendChannelMessage(
-      widget.channel,
-      messageText,
-      originalText: translation.originalText,
-      translatedLanguageCode: translation.languageCode,
-      translationModelId: translation.modelId,
-      region: replyRegion,
-      replyTo: replyTo,
+    dispatchChatSend(
+      connector.sendChannelMessage(
+        widget.channel,
+        messageText,
+        originalText: translation.originalText,
+        translatedLanguageCode: translation.languageCode,
+        translationModelId: translation.modelId,
+        region: replyRegion,
+        replyTo: replyTo,
+      ),
+      logTag: 'ChannelChat',
     );
     // Only a dispatched send starts the cooldown.
     _sendGuard.markDispatched();
@@ -4664,8 +5226,14 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
                       ? context.l10n.chat_removeBookmark
                       : context.l10n.chat_bookmark,
                 ),
-                onTap: () {
+                onTap: () async {
+                  final connector = context.read<MeshCoreConnector>();
+                  final selfLabel = connector.selfName ?? context.l10n.chat_me;
                   Navigator.pop(sheetContext);
+                  if (message.isBookmarked) {
+                    final confirmed = await confirmRemoveBookmarks(context);
+                    if (!confirmed || !mounted) return;
+                  }
                   final bookmark = BookmarkedMessage.fromChannel(
                     message: message,
                     channelId:
@@ -4673,15 +5241,12 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
                         'slot:${widget.channel.index}',
                     channelName: widget.channel.name,
                     senderName: message.isOutgoing
-                        ? (context.read<MeshCoreConnector>().selfName ??
-                              context.l10n.chat_me)
+                        ? selfLabel
                         : message.senderName,
                   );
-                  unawaited(
-                    context.read<MeshCoreConnector>().setBookmarkedMessage(
-                      bookmark,
-                      isBookmarked: !message.isBookmarked,
-                    ),
+                  await connector.setBookmarkedMessage(
+                    bookmark,
+                    isBookmarked: !message.isBookmarked,
                   );
                 },
               ),
@@ -4785,10 +5350,9 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
     final filterActive = _transcriptLayout?.filterActive ?? true;
     return [
       for (final m in messages)
-        if ((!_showBookmarkedOnly || m.isBookmarked) &&
-            !(filterActive &&
-                m.isFiltered &&
-                !_revealedFilteredIds.contains(m.messageId)))
+        if (!(filterActive &&
+            m.isFiltered &&
+            !_revealedFilteredIds.contains(m.messageId)))
           m,
     ];
   }
@@ -4868,6 +5432,11 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
             onPressed: () => _bulkMarkNotSpam(notSpamCandidates),
           ),
         IconButton(
+          tooltip: l10n.chat_bookmark,
+          icon: const Icon(Icons.bookmark_add_outlined),
+          onPressed: selected.isEmpty ? null : () => _bulkBookmark(selected),
+        ),
+        IconButton(
           tooltip: l10n.common_delete,
           icon: const Icon(Icons.delete_outline),
           onPressed: selected.isEmpty || readOnly
@@ -4939,6 +5508,25 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
     ]);
     if (!mounted) return;
     showDismissibleSnackBar(context, content: Text(text));
+  }
+
+  Future<void> _bulkBookmark(List<ChannelMessage> messages) async {
+    final connector = context.read<MeshCoreConnector>();
+    final selfLabel = connector.selfName ?? context.l10n.chat_me;
+    final channelId =
+        widget.channel.storageId ?? 'slot:${widget.channel.index}';
+    final channelName = widget.channel.name;
+    final toBookmark = messages.where((m) => !m.isBookmarked).toList();
+    _clearSelection();
+    for (final message in toBookmark) {
+      final bookmark = BookmarkedMessage.fromChannel(
+        message: message,
+        channelId: channelId,
+        channelName: channelName,
+        senderName: message.isOutgoing ? selfLabel : message.senderName,
+      );
+      await connector.setBookmarkedMessage(bookmark, isBookmarked: true);
+    }
   }
 
   Future<void> _bulkDelete(List<ChannelMessage> messages) async {
@@ -5155,7 +5743,10 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
     }
     final hash = message.computeReactionHash();
     final reactionText = ReactionHelper.encodeReaction(hash, emojiIndex);
-    connector.sendChannelMessage(widget.channel, reactionText);
+    dispatchChatSend(
+      connector.sendChannelMessage(widget.channel, reactionText),
+      logTag: 'ChannelChat',
+    );
   }
 
   Future<void> _confirmClearChat() async {
@@ -5433,9 +6024,25 @@ class _SwipeReplyBubbleState extends State<_SwipeReplyBubble> {
   }
 
   void _handleSwipePointerDown(PointerDownEvent event) {
+    // In a desktop browser a mouse drag that starts on the message text
+    // selects it; a drag from the rest of the row still replies.
+    if (event.kind == PointerDeviceKind.mouse &&
+        PlatformInfo.isDesktopBrowser &&
+        _startsOnText(event)) {
+      return;
+    }
     _swipePointerId = event.pointer;
     _swipeLockedToHorizontal = false;
     _handleSwipeStart(event.position);
+  }
+
+  bool _startsOnText(PointerDownEvent event) {
+    final result = BoxHitTestResult();
+    (context.findRenderObject()! as RenderBox).hitTest(
+      result,
+      position: event.localPosition,
+    );
+    return result.path.any((entry) => entry.target is RenderEditable);
   }
 
   void _handleSwipePointerMove(PointerMoveEvent event) {
@@ -5585,6 +6192,7 @@ class _SwipeReplyBubbleState extends State<_SwipeReplyBubble> {
 class _ChannelChatRow {
   final ChannelMessage? message;
   final ReceivedImageEntry? image;
+  final McoimgStoredMessage? mcoimg;
 
   /// A run of consecutive messages hidden by the message filter, newest
   /// first, shown as one ghost row.
@@ -5596,6 +6204,7 @@ class _ChannelChatRow {
   const _ChannelChatRow({
     this.message,
     this.image,
+    this.mcoimg,
     this.ghost,
     this.ghostExpanded = false,
   });
@@ -5604,16 +6213,61 @@ class _ChannelChatRow {
   /// clock running ahead cannot pin a row to the bottom (#584). A ghost run
   /// never spans two days, so its newest member stands for it.
   DateTime get receivedAt =>
-      message?.receivedAt ?? ghost?.first.receivedAt ?? image!.firstSeen;
+      message?.receivedAt ??
+      ghost?.first.receivedAt ??
+      image?.firstSeen ??
+      mcoimg!.timestamp;
 
-  /// Stable identity for the scroll-to-message [GlobalKey] map. The `aeic:`
-  /// and `ghost:` prefixes keep these from ever colliding with a message id.
+  /// Stable identity for the scroll-to-message [GlobalKey] map. The `aeic:`,
+  /// `mcoimg:` and `ghost:` prefixes keep these from ever colliding with a
+  /// message id.
   String get id {
     final run = ghost;
     // Same id open or closed, so the run keeps its State and can animate.
     if (run != null) return 'ghost:${run.first.messageId}';
-    return message?.messageId ?? 'aeic:${image!.streamId}';
+    if (message != null) return message!.messageId;
+    if (image != null) return 'aeic:${image!.streamId}';
+    return 'mcoimg:${mcoimg!.rowId}';
   }
+}
+
+/// Id of the oldest of the [unreadCount] newest unread items, for the unread
+/// divider: a message id, or `mcoimg:<rowId>` for a binary image (the id its
+/// transcript row uses). Text messages and binary images both count toward a
+/// channel's unread count, so both are walked, in the transcript's arrival
+/// order.
+@visibleForTesting
+String? oldestUnreadChannelAnchorId({
+  required List<ChannelMessage> messages,
+  required List<McoimgStoredMessage> images,
+  required int unreadCount,
+  required bool Function(ChannelMessage message) countsAsUnread,
+  required bool Function(McoimgStoredMessage image) imageCountsAsUnread,
+}) {
+  if (unreadCount <= 0) return null;
+  // Codes as in _TranscriptLayout: `>= 0` a message, `-(j + 1)` an image.
+  final order = <int>[
+    for (var i = 0; i < messages.length; i++) i,
+    for (var j = 0; j < images.length; j++) -(j + 1),
+  ];
+  DateTime timeOf(int code) =>
+      code >= 0 ? messages[code].receivedAt : images[-code - 1].timestamp;
+  mergeSort<int>(order, compare: (a, b) => timeOf(a).compareTo(timeOf(b)));
+  var n = 0;
+  String? oldest;
+  for (final code in order.reversed) {
+    if (code >= 0) {
+      final message = messages[code];
+      if (!countsAsUnread(message)) continue;
+      oldest = message.messageId;
+    } else {
+      final image = images[-code - 1];
+      if (!imageCountsAsUnread(image)) continue;
+      oldest = 'mcoimg:${image.rowId}';
+    }
+    if (++n >= unreadCount) break;
+  }
+  return oldest;
 }
 
 /// Memoised ordering of a channel transcript, newest first.
@@ -5631,12 +6285,16 @@ class _TranscriptLayout {
   final String? _firstId;
   final String? _lastId;
   final int _imageVersion;
+  final int _mcoimgVersion;
   final int _channelIndex;
   final int _filterVersion;
 
-  /// Newest first. `>= 0` is a message index; `< 0` is image `-(i + 1)`.
+  /// Newest first. `>= 0` is a message index; a negative code is
+  /// `-(i + 1)` into the image list, or `-(images.length + j + 1)` into the
+  /// MCOimg binary list.
   final List<int> _order;
   final List<ReceivedImageEntry> _images;
+  final List<McoimgStoredMessage> _mcoimg;
 
   /// Visible entries, newest first; their rows index into [_order].
   final List<TranscriptEntry> _entries;
@@ -5664,10 +6322,12 @@ class _TranscriptLayout {
     this._firstId,
     this._lastId,
     this._imageVersion,
+    this._mcoimgVersion,
     this._channelIndex,
     this._filterVersion,
     this._order,
     this._images,
+    this._mcoimg,
     this._entries,
     this.filterActive,
     this.ids,
@@ -5678,39 +6338,62 @@ class _TranscriptLayout {
   factory _TranscriptLayout.build({
     required List<ChannelMessage> messages,
     required List<ReceivedImageEntry> images,
+    required List<McoimgStoredMessage> mcoimg,
     required int imageVersion,
+    required int mcoimgVersion,
     required int channelIndex,
     required int filterVersion,
     required FilterDisplayMode displayMode,
     required bool filterActive,
     required Set<String> revealedIds,
   }) {
-    DateTime timeOf(int code) =>
-        code >= 0 ? messages[code].receivedAt : images[-code - 1].firstSeen;
-    // Images are not ChannelMessages: they arrive as GRP_DATA chunks and are
-    // owned by ReceivedImageStore, so the two sources are merged here in
-    // arrival (receivedAt) order and the list indexes rows, not messages.
+    DateTime timeOf(int code) {
+      if (code >= 0) return messages[code].receivedAt;
+      final index = -code - 1;
+      return index < images.length
+          ? images[index].firstSeen
+          : mcoimg[index - images.length].timestamp;
+    }
+
+    // Images and MCOimg binary rows are not ChannelMessages — AEIC arrives as
+    // GRP_DATA chunks owned by ReceivedImageStore and MCOimg rows by
+    // McoimgMessageStore — so all three sources are merged here in arrival
+    // order and the list indexes rows, not messages.
     final order = <int>[
       for (var i = 0; i < messages.length; i++) i,
       for (var i = 0; i < images.length; i++) -(i + 1),
+      for (var j = 0; j < mcoimg.length; j++) -(images.length + j + 1),
     ];
     // Stable ascending sort, then reversed so newest appear at the bottom of
     // the reversed ListView.
     mergeSort<int>(order, compare: (a, b) => timeOf(a).compareTo(timeOf(b)));
     final reversed = order.reversed.toList(growable: false);
+    TranscriptRowInfo rowInfoFor(int code) {
+      if (code >= 0) {
+        return TranscriptRowInfo(
+          id: messages[code].messageId,
+          receivedAt: messages[code].receivedAt,
+          isFiltered: messages[code].isFiltered,
+        );
+      }
+      final index = -code - 1;
+      if (index < images.length) {
+        return TranscriptRowInfo(
+          id: 'aeic:${images[index].streamId}',
+          receivedAt: images[index].firstSeen,
+          isImage: true,
+        );
+      }
+      final message = mcoimg[index - images.length];
+      return TranscriptRowInfo(
+        id: 'mcoimg:${message.rowId}',
+        receivedAt: message.timestamp,
+        isImage: true,
+      );
+    }
+
     final rowInfos = <TranscriptRowInfo>[
-      for (final code in reversed)
-        code >= 0
-            ? TranscriptRowInfo(
-                id: messages[code].messageId,
-                receivedAt: messages[code].receivedAt,
-                isFiltered: messages[code].isFiltered,
-              )
-            : TranscriptRowInfo(
-                id: 'aeic:${images[-code - 1].streamId}',
-                receivedAt: images[-code - 1].firstSeen,
-                isImage: true,
-              ),
+      for (final code in reversed) rowInfoFor(code),
     ];
     final entries = groupFilteredRows(
       rowInfos,
@@ -5741,10 +6424,12 @@ class _TranscriptLayout {
       messages.isEmpty ? null : messages.first.messageId,
       messages.isEmpty ? null : messages.last.messageId,
       imageVersion,
+      mcoimgVersion,
       channelIndex,
       filterVersion,
       reversed,
       images,
+      mcoimg,
       entries,
       filterActive,
       ids,
@@ -5758,12 +6443,14 @@ class _TranscriptLayout {
   bool matches(
     List<ChannelMessage> messages,
     int imageVersion,
+    int mcoimgVersion,
     int channel,
     int filterVersion,
   ) {
     return identical(messages, _source) &&
         messages.length == _sourceLength &&
         imageVersion == _imageVersion &&
+        mcoimgVersion == _mcoimgVersion &&
         channel == _channelIndex &&
         filterVersion == _filterVersion &&
         (messages.isEmpty ? null : messages.first.messageId) == _firstId &&
@@ -5801,9 +6488,12 @@ class _TranscriptLayout {
       );
     }
     final code = _order[entry.row];
-    return code >= 0
-        ? _ChannelChatRow(message: messages[code])
-        : _ChannelChatRow(image: _images[-code - 1]);
+    if (code >= 0) return _ChannelChatRow(message: messages[code]);
+    final codeIndex = -code - 1;
+    if (codeIndex < _images.length) {
+      return _ChannelChatRow(image: _images[codeIndex]);
+    }
+    return _ChannelChatRow(mcoimg: _mcoimg[codeIndex - _images.length]);
   }
 }
 

@@ -21,7 +21,7 @@ MeshCore Open is an open-source Flutter client for MeshCore LoRa mesh networking
 8. [Map & Location](map-and-location.md) - The map (nodes, team, watched reports), shared pins, path tracing, line-of-sight, and offline caching
 9. [Settings](settings.md) - Device settings, app settings, radio configuration, and exports
 8. [Notifications](notifications.md) - System notifications, replies from watches and Android Auto, unread badges, and notification preferences
-9. [Repeater Management](repeater-management.md) - Repeater hub, status, CLI, telemetry, and neighbors
+9. [Repeater Management](repeater-management.md) - Repeater hub, device info, status, CLI, telemetry, and neighbors
 10. [Additional Features](additional-features.md) - GIF picker, localization, debug logs, SMAZ and Cyr2Lat compression, and more
 11. [Routing Paths](routing-paths.md) - Path encoding, validation, device capability detection, and storage
 12. [BLE Protocol & Data Layer](ble-protocol.md) - Technical reference for the communication protocol and data architecture
@@ -32,7 +32,7 @@ MeshCore Open is an open-source Flutter client for MeshCore LoRa mesh networking
 17. [Review Mode](review-mode.md) - Simulated radio and reviewer instructions for Google Play and App Store review
 18. [Network Map](network-map.md) - Online repeater map, adding and managing repeaters from it, opt-in uploads, and hiding a repeater
 19. [Themes](themes.md) - Color themes, custom icons and map markers, chat backgrounds, automatic holiday themes, and holiday message animations
-20. [Message Filter](message-filter.md) - Hide spam and repeated channel messages with your own rules, automatic checks, and learning from Spam taps, all on the device
+20. [Message Filter](message-filter.md) - Hide spam and repeated channel messages with your own rules, automatic checks, and learning from spam reports, all on the device
 21. [UI Design Reference](design.md) - Contributor reference: theme, typography, spacing, shared widgets, sheets vs dialogs vs pages, states, and localization rules for UI changes
 22. [Offline Mode](offline-mode.md) - Read-only view of the last radio's contacts, channels and messages while no radio is connected, and the Connect sheet
 23. [Performance Profiling](performance-profiling.md) - Contributor reference: frame and memory baselines, HTTP capture retention, and resetting diagnostic recordings
@@ -53,6 +53,7 @@ MeshCore Open is an open-source Flutter client for MeshCore LoRa mesh networking
 38. [Team presence](team-presence.md) - How teammates stay on the list: beacons, live/stale/lost, and what the Team tab says when nobody shows up
 39. [Alert words](alert-words.md) - Words or phrases that make a channel message count like an @mention: a dark-blue badge, a framed message and a notification even in Mentions only
 40. [Live traffic](live-traffic.md) - Packets the companion hears running across the map along their path, in the analyzer's colours (a toggle on the map and in App Settings)
+41. [App Name and Icon](app-name-and-icon.md) - Contributor reference: every file per platform that holds the shown app name or the icon, identifiers that stay the same, and how to regenerate icons
 
 ## App Overview
 

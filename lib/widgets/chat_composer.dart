@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/gif_helper.dart';
+import '../helpers/mention_autocomplete.dart';
 import '../l10n/l10n.dart';
 import '../services/app_settings_service.dart';
 import '../theme/chat_look.dart';
@@ -15,6 +16,7 @@ import 'emoji_picker.dart';
 import 'gif_message.dart';
 import 'gif_picker.dart';
 import 'mesh_ui.dart';
+import 'mention_suggestions.dart';
 import 'message_translation_button.dart';
 import '../theme/theme_icons.dart';
 
@@ -101,6 +103,14 @@ class ChatComposer extends StatelessWidget {
   /// style ("Message #gaming", "Message @Ana").
   final String? hintTarget;
 
+  /// Nicknames offered when the field has an `@query` at the caret. Null
+  /// disables suggestions. Recent names should come first; the host ranks them.
+  final List<MentionCandidate> Function()? mentionCandidates;
+
+  /// While suggestions show: takes the highlighted one (true) instead of
+  /// sending, on the keyboard's Enter.
+  final bool Function()? _acceptMention;
+
   const ChatComposer({
     super.key,
     required this.controller,
@@ -119,7 +129,35 @@ class ChatComposer extends StatelessWidget {
     this.counterTextBuilder,
     this.counterColorBuilder,
     this.hintTarget,
-  });
+    this.mentionCandidates,
+  }) : _acceptMention = null;
+
+  const ChatComposer._withMentions({
+    required this.controller,
+    required this.focusNode,
+    required this.maxBytes,
+    required this.onSend,
+    required this.sendTooltip,
+    required this.actionsBuilder,
+    required this.onAction,
+    required this.softLimitBytes,
+    required this.softLimitNote,
+    required this.encoder,
+    required this.header,
+    required this.replyPreview,
+    required this.idleTrailing,
+    required this.counterTextBuilder,
+    required this.counterColorBuilder,
+    required this.hintTarget,
+    required bool Function() acceptMention,
+  }) : mentionCandidates = null,
+       _acceptMention = acceptMention;
+
+  /// Enter in the field: a highlighted mention suggestion first, else send.
+  void _submit() {
+    if (_acceptMention?.call() ?? false) return;
+    onSend();
+  }
 
   /// MeshCore Open TAK: everything the composer offers is in the one "+"
   /// menu (photo, walkie-talkie, GIF, location, contact, translation), not
@@ -184,6 +222,40 @@ class ChatComposer extends StatelessWidget {
     // Offline the chat is read-only. The draft stays in [controller] (owned
     // by the screen) and is back when the radio reconnects.
     if (context.radioReadOnly) return const OfflineComposerBar();
+    final candidates = mentionCandidates;
+    if (candidates != null) {
+      // @mentions: the suggestion list goes above the field with the other
+      // header rows, and Enter takes the highlighted one.
+      return MentionSuggestionHost(
+        controller: controller,
+        focusNode: focusNode,
+        maxBytes: maxBytes,
+        encoder: encoder,
+        candidates: candidates,
+        // Built in place (not as a child ChatComposer), so the tree holds
+        // one composer.
+        builder: (context, suggestions, acceptSelected) =>
+            ChatComposer._withMentions(
+              controller: controller,
+              focusNode: focusNode,
+              maxBytes: maxBytes,
+              onSend: onSend,
+              sendTooltip: sendTooltip,
+              actionsBuilder: actionsBuilder,
+              onAction: onAction,
+              softLimitBytes: softLimitBytes,
+              softLimitNote: softLimitNote,
+              encoder: encoder,
+              header: [...header, ?suggestions],
+              replyPreview: replyPreview,
+              idleTrailing: idleTrailing,
+              counterTextBuilder: counterTextBuilder,
+              counterColorBuilder: counterColorBuilder,
+              hintTarget: hintTarget,
+              acceptMention: acceptSelected,
+            ).build(context),
+      );
+    }
     final look = ChatComposerLook.of(context);
     if (!look.isPlain) {
       return KeyedSubtree(
@@ -667,7 +739,7 @@ class ChatComposer extends StatelessWidget {
           controller: controller,
           focusNode: focusNode,
           hintText: hint,
-          onSubmitted: (_) => onSend(),
+          onSubmitted: (_) => _submit(),
           encoder: encoder,
           counterTextBuilder: counterTextBuilder,
           counterColorBuilder: counterColorBuilder,
@@ -705,7 +777,7 @@ class ChatComposer extends StatelessWidget {
         controller: controller,
         focusNode: focusNode,
         hintText: hint,
-        onSubmitted: (_) => onSend(),
+        onSubmitted: (_) => _submit(),
         encoder: encoder,
         counterTextBuilder:
             counterTextBuilder ??
@@ -752,7 +824,7 @@ class ChatComposer extends StatelessWidget {
       controller: controller,
       focusNode: focusNode,
       hintText: context.l10n.chat_typeMessage,
-      onSubmitted: (_) => onSend(),
+      onSubmitted: (_) => _submit(),
       encoder: encoder,
       counterTextBuilder: counterTextBuilder,
       counterColorBuilder: counterColorBuilder,

@@ -6,6 +6,7 @@ import '../services/alert_words_service.dart' show alertBadgeColor;
 import '../theme/chat_look.dart';
 import '../l10n/l10n.dart';
 import '../theme/mesh_theme.dart';
+import 'right_click_menu_area.dart';
 
 /// Colours shared by the direct-message and channel chat bubbles.
 @immutable
@@ -294,8 +295,13 @@ class MessageBubbleFrame extends StatelessWidget {
   /// instead of the outgoing/received defaults.
   final MessageBubbleColors? colors;
 
+  // A desktop browser keeps its own context menu off the bubble, so a
+  // right-click can open the message menu.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      RightClickMenuArea(child: _buildBubble(context));
+
+  Widget _buildBubble(BuildContext context) {
     final colors =
         this.colors ??
         MessageBubbleColors.of(

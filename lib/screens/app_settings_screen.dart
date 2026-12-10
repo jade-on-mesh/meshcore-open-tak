@@ -2,12 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart'
+    show WebNotificationPermission;
 import 'package:provider/provider.dart';
 
 import '../connector/meshcore_connector.dart';
 import '../l10n/l10n.dart';
 import '../models/app_settings.dart';
-import '../services/chat_compression_strip.dart';
 import '../services/live_traffic.dart';
 import '../widgets/analyzer_node_marker.dart';
 import '../widgets/live_traffic_layer.dart';
@@ -74,12 +75,14 @@ class AppSettingsScreen extends StatelessWidget {
                 child: _settingsCard(_buildAppearanceContent),
               ),
 
-              // NOTIFICATIONS
-              SectionHeader(context.l10n.appSettings_notifications),
-              const MeshCard(
-                padding: EdgeInsets.zero,
-                child: NotificationsSettingsSection(),
-              ),
+              // NOTIFICATIONS: hidden in a browser that cannot show them.
+              if (NotificationService().isSupported) ...[
+                SectionHeader(context.l10n.appSettings_notifications),
+                const MeshCard(
+                  padding: EdgeInsets.zero,
+                  child: NotificationsSettingsSection(),
+                ),
+              ],
 
               // MESSAGING
               SectionHeader(context.l10n.appSettings_messaging),
@@ -429,19 +432,16 @@ class AppSettingsScreen extends StatelessWidget {
           onChanged: settingsService.setShowCompressionIndicator,
         ),
         const Divider(height: 1, indent: 16),
-        ListenableBuilder(
-          listenable: ChatCompressionStrip.instance,
-          builder: (context, _) => SwitchListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 4,
-            ),
-            secondary: const Icon(Icons.compress, size: 24),
-            title: Text(context.l10n.compressionStrip_title),
-            subtitle: Text(context.l10n.compressionStrip_subtitle),
-            value: ChatCompressionStrip.instance.show,
-            onChanged: ChatCompressionStrip.instance.setShow,
+        SwitchListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 4,
           ),
+          secondary: const Icon(Icons.extension_outlined, size: 24),
+          title: Text(context.l10n.appSettings_gameNotices),
+          subtitle: Text(context.l10n.appSettings_gameNoticesSubtitle),
+          value: settingsService.settings.showChannelGameNotices,
+          onChanged: settingsService.setShowChannelGameNotices,
         ),
       ],
     );
@@ -911,6 +911,16 @@ class AppSettingsScreen extends StatelessWidget {
           title: context.l10n.liveTraffic_colours,
           subtitle: context.l10n.liveTraffic_coloursSubtitle,
           onTap: () => showLiveTrafficLegend(context),
+        ),
+        const Divider(height: 1, indent: 16),
+        SwitchListTile(
+          contentPadding: tilePadding,
+          secondary: const Icon(Icons.route_outlined, size: 24),
+          title: Text(context.l10n.appSettings_useOnlineMapForPaths),
+          subtitle: Text(context.l10n.appSettings_useOnlineMapForPathsSubtitle),
+          value: settings.mapUseOnlineMapForPaths,
+          onChanged: (value) =>
+              settingsService.setMapUseOnlineMapForPaths(value),
         ),
         const Divider(height: 1, indent: 16),
         MeshNavTile(
@@ -1902,6 +1912,7 @@ class _NotificationsSettingsSectionState
     with WidgetsBindingObserver {
   bool _hasNotificationPermission = false;
   bool _permissionCheckComplete = false;
+  WebNotificationPermission? _webPermission;
   int _permissionCheckGeneration = 0;
 
   @override
@@ -1957,18 +1968,23 @@ class _NotificationsSettingsSectionState
         return;
       }
       if (!mounted) return;
-      if (_permissionCheckComplete && _hasNotificationPermission == granted) {
+      final webPermission = NotificationService().webPermission;
+      if (_permissionCheckComplete &&
+          _hasNotificationPermission == granted &&
+          _webPermission == webPermission) {
         return;
       }
       setState(() {
         _hasNotificationPermission = granted;
         _permissionCheckComplete = true;
+        _webPermission = webPermission;
       });
     });
     isSyncWindow = false;
     if (completedSynchronously) {
       _hasNotificationPermission = syncResult;
       _permissionCheckComplete = true;
+      _webPermission = NotificationService().webPermission;
     }
   }
 
@@ -1981,6 +1997,14 @@ class _NotificationsSettingsSectionState
         settings.notificationsEnabled && _hasNotificationPermission;
     final permissionDenied =
         _permissionCheckComplete && !_hasNotificationPermission;
+    // Web: a browser that was never asked is not denied, and a blocked site
+    // cannot ask again, so the subtitle says where to allow it.
+    final webBlocked = _webPermission == WebNotificationPermission.denied;
+    final subtitle = webBlocked
+        ? l10n.appSettings_notificationsBlockedBrowser
+        : permissionDenied && _webPermission == null
+        ? l10n.appSettings_notificationPermissionDenied
+        : l10n.appSettings_enableNotificationsSubtitle;
     const tilePadding = EdgeInsets.symmetric(horizontal: 16, vertical: 4);
 
     return Column(
@@ -1990,25 +2014,40 @@ class _NotificationsSettingsSectionState
           contentPadding: tilePadding,
           secondary: const Icon(Icons.notifications_outlined, size: 24),
           title: Text(l10n.appSettings_enableNotifications),
-          subtitle: Text(
-            permissionDenied
-                ? l10n.appSettings_notificationPermissionDenied
-                : l10n.appSettings_enableNotificationsSubtitle,
-          ),
+          subtitle: Text(subtitle),
           value: effectiveEnabled,
           onChanged: (value) async {
+            if (value && webBlocked) {
+              showDismissibleSnackBar(
+                context,
+                content: Text(l10n.appSettings_notificationsBlockedBrowser),
+              );
+              return;
+            }
             _permissionCheckGeneration++;
             if (value) {
               final granted = await _requestPermission();
               if (!granted) {
                 if (!context.mounted) return;
+                final webPermission = NotificationService().webPermission;
                 setState(() {
                   _hasNotificationPermission = false;
                   _permissionCheckComplete = true;
+                  _webPermission = webPermission;
                 });
+                // Web: a dismissed prompt leaves the browser unasked, which
+                // is not a denial; a blocked site says where to allow it.
+                if (webPermission ==
+                    WebNotificationPermission.defaultPermissions) {
+                  return;
+                }
                 showDismissibleSnackBar(
                   context,
-                  content: Text(l10n.appSettings_notificationPermissionDenied),
+                  content: Text(
+                    webPermission == WebNotificationPermission.denied
+                        ? l10n.appSettings_notificationsBlockedBrowser
+                        : l10n.appSettings_notificationPermissionDenied,
+                  ),
                   duration: const Duration(seconds: 2),
                 );
                 return;

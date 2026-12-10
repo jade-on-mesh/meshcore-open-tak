@@ -71,11 +71,11 @@ MeshCore Open is a cross-platform application for communicating with MeshCore Lo
 
 **Website:** [meshcoreopen.org](https://meshcoreopen.org/) · **Network map:** [map.meshcoreopen.org](https://map.meshcoreopen.org/)
 
-<a href="https://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/zjs81/meshcore-open">
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/zjs81/meshcore-open">
         <img src="assets/badges/badge_obtainium.png" height="80" align="center" alt="Get it on Obtainium"/>
 </a>
 
-The [web client](https://meshcoreopen.org/install/web/) runs in Chrome (and Chromium browsers that identify as Chrome, such as Edge or Brave) and connects over USB via Web Serial. BLE and TCP are not available in the browser. Firefox and Safari do not support Web Serial.
+The [web client](https://meshcoreopen.org/install/web/) connects over Bluetooth (Web Bluetooth) or USB (Web Serial), whichever the browser offers: both in Chrome and Edge, only USB in Firefox 151 and later on a computer. Safari and the iOS browsers offer neither, and Connect a radio says so. TCP is not available in the browser.
 
 ## Install and first use
 
@@ -159,8 +159,8 @@ See the [user documentation](documentation/README.md), [connection guide](docume
 
 | Feature            | Android (ARM64) | iOS (16.4+) | Linux | Windows | macOS |                Web                |
 |--------------------|:-----------------:|:---------:|:-----:|:-------:|:-----:|:---------------------------------:|
-| BLE companion      | ✅                | ✅        | ✅   | ✅      | ✅    | ❌                                |
-| USB companion      | ✅                | ❌        | ✅   | ✅      | ✅    | ✅<br>(Web Serial, Chrome)        |
+| BLE companion      | ✅                | ✅        | ✅   | ✅      | ✅    | ✅<br>(Web Bluetooth, Chromium)   |
+| USB companion      | ✅                | ❌        | ✅   | ✅      | ✅    | ✅<br>(Web Serial, Chromium and Firefox desktop) |
 | TCP companion      | ✅                | ✅        | ✅   | ✅      | ✅    | ❌                                |
 | Core Functionality | ✅                | ✅        | ✅   | ✅      | ✅    | ✅                                |
 | Mesh Network       | ✅                | ✅        | ✅   | ✅      | ✅    | ✅                                |
@@ -174,7 +174,7 @@ See the [user documentation](documentation/README.md), [connection guide](docume
 | Video messages: play | ✅              | ✅        | ✅   | ✅      | ✅    | ❌                                |
 | AI sketch HD photos | ✅               | ❌        | ✅<br>(x86_64) | ✅ | ✅    | ❌                                |
 
-The matrix describes implemented functionality, not a guarantee that every feature has been tested on every device. Web device connections use Web Serial and require Chrome and a secure origin. Image inference and translation require native runtimes and are unavailable on web. Android APKs currently include only `arm64-v8a`; the minimum Android API follows the Flutter SDK used to build.
+The matrix describes implemented functionality, not a guarantee that every feature has been tested on every device. Web device connections use Web Bluetooth or Web Serial and need a secure origin. The app checks for each API rather than the browser's name: the USB tab needs Web Serial and the Bluetooth tab needs Web Bluetooth; where Web Bluetooth is there but switched off, the Bluetooth tab says so instead of offering Scan. Web Bluetooth is on by default in Chrome on Windows, macOS, ChromeOS and Android and in Edge on Windows and macOS; on Linux and in Brave it is behind a browser flag. The browser asks which radio to use after every page load, and pairing is done by the system or the browser. Image inference and translation require native runtimes and are unavailable on web. Android APKs currently include only `arm64-v8a`; the minimum Android API follows the Flutter SDK used to build.
 
 ### Dependencies
 
@@ -237,7 +237,7 @@ dependency_overrides:
     path: third_party/flutter_onnxruntime_stub
 ```
 
-Image messages then behave as on web: the app cannot send them or reconstruct received ones, and Settings says the build has no ONNX Runtime. Everything else is unchanged. While the override is active, `flutter pub get` also rewrites the committed plugin registrants (`linux/`, `windows/`, `macos/Flutter/`); switch back before committing. Linux builds in CI (`.github/workflows/build.yml`) currently use this mode because the ORT Linux release downloads are unavailable.
+Image messages are then unavailable: the app cannot send them or reconstruct received ones, and Settings says the build has no ONNX Runtime. Everything else is unchanged. While the override is active, `flutter pub get` also rewrites the committed plugin registrants (`linux/`, `windows/`, `macos/Flutter/`); switch back before committing. Linux builds in CI (`.github/workflows/build.yml`) currently use this mode because the ORT Linux release downloads are unavailable.
 
 ### Linux AppImage
 
@@ -373,13 +373,26 @@ Keep the updated lockfile with the shell configuration for reproducibility.
 
 ### Web (self-host)
 
-Use a Chromium browser. Device APIs are origin-gated, so serve the build over HTTPS.
+Use a Chromium browser for Bluetooth and USB, or Firefox on a computer for USB. Device APIs are origin-gated, so serve the build over HTTPS.
 
 ```bash
-flutter build web --release
+flutter precache --web
+dart run scripts/web_fallback_fonts.dart
+flutter build web --release --no-web-resources-cdn
 ```
 
 Then serve `build/web/` from your own host. See [install/web](https://meshcoreopen.org/install/web/) for browser support and caveats.
+
+The app then loads its rendering engine and all its fonts from your host, so visitors' browsers never contact Google's servers. The script downloads the fallback fonts Flutter would load from `fonts.gstatic.com` (emoji and scripts such as Chinese, Japanese, Korean, Arabic or Thai) into `web/fallback-fonts/`, checked against the SHA-256 checksum list in `scripts/web-fallback-fonts.json` (see [troubleshooting](documentation/troubleshooting.md#text-shows-as-boxes-in-the-browser)).
+
+When the Flutter pin in `pubspec.yaml` changes, CI fails until the checksum list matches the new release:
+
+1. With the new Flutter on PATH, run `flutter precache --web`.
+2. Run `dart run scripts/web_fallback_fonts.dart --update` to rewrite the checksum list in `scripts/web-fallback-fonts.json`.
+3. Run `dart run scripts/web_fallback_fonts.dart`, then check emoji and Chinese text in a web build.
+4. Commit the checksum list with the new pin.
+
+In browsers without a built-in QR code reader, such as Firefox, the QR scanners use the zxing-wasm decoder from `web/zxing-wasm/` (see its [README](web/zxing-wasm/README.md)), served from your host instead of jsDelivr. They work without internet access as long as your host is reachable, or once the decoder has loaded or is cached.
 
 ### Building for Release
 
@@ -398,13 +411,26 @@ flutter build ios --release
 **GitHub Releases:**
 
 Pushing a release tag (`BETA-*`, `PRE-BETA-*`, `Alpha*`, `RELEASE-*`, or
-`v*`) runs CI and attaches both Linux AppImages to that tag's GitHub Release:
+`v*`), or publishing a GitHub Release with a new tag, runs CI and attaches
+these files to that tag's release:
 
 - `meshcore-open-<version>-linux-x86_64.AppImage`
 - `meshcore-open-<version>-linux-aarch64.AppImage`
+- `meshcore-open-<version>-windows-x64.zip`
+- `meshcore-open-<version>-macos.zip` (unsigned, built without ONNX Runtime)
+- `meshcore-open-<version>-web.zip` (the web build, for self-hosting)
+- `meshcore-open-nix-flake.tar.gz`, a Nix flake that installs that release's
+  AppImage on x86_64 and aarch64 Linux:
+  `nix run "https://github.com/zjs81/meshcore-open/releases/download/<tag>/meshcore-open-nix-flake.tar.gz"`
+- `SHA256SUMS.txt`, the checksums of the files above
 
-If the tag has no release yet, CI creates one with generated notes. Re-running
-the workflow replaces the existing Linux assets.
+A platform that fails to build is left out and the rest are still attached.
+If the tag has no release yet, CI creates one with generated notes. CI then
+adds a Downloads section with the web app and Nix links to the release notes,
+and redeploys GitHub Pages so the hosted web app at
+<https://zjs81.github.io/meshcore-open/app/> runs the new release. Android and
+iOS builds are not attached. Re-running the workflow replaces the existing
+assets.
 
 ## Project Structure
 
@@ -416,7 +442,8 @@ lib/
 │   ├── meshcore_protocol.dart   # Protocol definitions & frame parsing
 │   └── meshcore_uuids.dart      # NUS UUIDs; reference name prefixes (not filters)
 ├── screens/
-│   ├── scanner_screen.dart      # Device scanning (home screen)
+│   ├── connect_screen.dart      # Connect a radio: Bluetooth, USB and TCP tabs (home screen)
+│   ├── scanner_screen.dart      # Bluetooth tab: device scanning
 │   ├── contacts_screen.dart     # Contact list
 │   ├── chat_screen.dart         # Direct messaging
 │   ├── channels_screen.dart     # Public channels
@@ -430,7 +457,7 @@ lib/
 ├── services/
 │   ├── notification_service.dart      # Local OS notifications
 │   ├── message_retry_service.dart     # Automatic message retry
-│   ├── background_service.dart        # Background BLE connection
+│   ├── background_service.dart        # Background radio connection
 │   └── map_tile_cache_service.dart    # Offline map storage
 └── storage/
     ├── message_store.dart       # Message persistence
@@ -460,7 +487,7 @@ Messages are transmitted as binary frames using a custom protocol optimized for 
 
 - **Theme**: System default, light, or dark mode
 - **Language**: Use one of 19 languages (English, Chinese, French, Spanish, Portuguese, German, Dutch, Polish, Swedish, Italian, Slovak, Czech, Slovenian, Bulgarian, Russian, Ukrainian, Hungarian, Japanese, Korean)
-- **Notifications**: Configurable for messages, channels, and node advertisements; per-channel muting; reply, mark-as-read, and mute actions on Android notifications and watches (reply and mark-as-read in Android Auto when built with `--android-project-arg=androidAuto=true`)
+- **Notifications**: Configurable for messages, channels, and node advertisements; per-channel muting; reply, mark-as-read, and mute actions on Android notifications and watches (reply and mark-as-read in Android Auto when built with `--android-project-arg=androidAuto=true`); mark-as-read and mute buttons on web
 - **Battery Chemistry**: Support for NMC, LiFePO4, LiPo, and LiPo HV battery types
 - **Message Retry**: Automatic retry with configurable path clearing
 

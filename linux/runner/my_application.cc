@@ -58,6 +58,17 @@ static void my_application_activate(GApplication* application) {
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(project, self->dart_entrypoint_arguments);
 
+  // X11 shows this icon; Wayland takes the icon from the .desktop file. GDK
+  // drops the 1024 px picture on X11, so it is loaded at 256 px.
+  g_autofree gchar* icon_path =
+      g_build_filename(fl_dart_project_get_assets_path(project), "assets",
+                       "images", "mesh-icon.png", nullptr);
+  g_autoptr(GdkPixbuf) icon =
+      gdk_pixbuf_new_from_file_at_size(icon_path, 256, 256, nullptr);
+  if (icon != nullptr) {
+    gtk_window_set_icon(window, icon);
+  }
+
   FlView* view = fl_view_new(project);
   GdkRGBA background_color;
   // Background defaults to black, override it here if necessary, e.g. #00000000 for transparent.

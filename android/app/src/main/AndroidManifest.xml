@@ -21,6 +21,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <!-- Microphone permission (VOX voice messages) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Lets the foreground service start without a Bluetooth or USB grant (required for TCP on Android 14+) -->
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
     <!-- Camera permission for QR code scanning -->
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
@@ -40,7 +42,7 @@
             android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice"
-            android:stopWithTask="true" />
+            android:stopWithTask="false" />
         <!-- Bridge for the MeshCore ATAK plugin (atak-plugin/). Only ATAK's
              packages are served; see TakBridgeService.kt. -->
         <service
