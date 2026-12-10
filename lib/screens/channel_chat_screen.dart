@@ -1766,14 +1766,18 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
     // displayText: the sender's own plaintext for an outgoing OTP message
     // (message.text is the ciphertext on the wire); otherwise the text.
     final baseDisplayText = message.displayText;
+    final mentionPrefix = message.inlineMentionPrefix;
     final translatedDisplayText =
-        message.translatedText != null &&
-            message.translatedText!.trim().isNotEmpty
-        ? message.translatedText!.trim()
-        : baseDisplayText;
+        mentionPrefix +
+        (message.translatedText != null &&
+                message.translatedText!.trim().isNotEmpty
+            ? message.translatedText!.trim()
+            : baseDisplayText);
     final originalDisplayText = message.isOutgoing
         ? message.originalText
-        : (translatedDisplayText != baseDisplayText ? baseDisplayText : null);
+        : (translatedDisplayText != mentionPrefix + baseDisplayText
+              ? mentionPrefix + baseDisplayText
+              : null);
     // A voice clip's or photo's hops are its media packets' (MediaMesh first),
     // once one has arrived, not the announcing text's.
     if (voxEnvelope != null && !isOutgoing) {
@@ -2092,7 +2096,7 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
                               onNotSpam: () => _markNotSpam(message),
                               onHide: () => _hideFilteredMessage(message),
                             ),
-                          if (message.replyToMessageId != null) ...[
+                          if (message.showsReplyQuote) ...[
                             _buildReplyPreview(message, textScale),
                             const SizedBox(height: 8),
                           ],
@@ -3808,7 +3812,7 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
   /// plaintext), with the `@[sender] ` reply prefix it was sent with.
   static String _copyText(ChannelMessage message) {
     final name = message.replyToSenderName;
-    if (message.replyToMessageId != null && name != null && name.isNotEmpty) {
+    if (name != null && name.isNotEmpty) {
       return '@[$name] ${message.displayText}';
     }
     return message.displayText;

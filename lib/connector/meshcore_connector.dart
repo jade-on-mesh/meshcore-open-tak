@@ -14024,15 +14024,22 @@ class MeshCoreConnector extends ChangeNotifier {
       if (reactionInfo.hashType == HashType.ours) return null;
     }
 
-    // Parse reply info from message text. A message we send that starts
-    // with an @mention but wasn't sent with Reply is a mention, not a reply:
-    // it stays as written, like the official app shows it.
-    final replyInfo = message.isOutgoing && message.replyToMessageId == null
-        ? null
-        : ChannelMessage.parseReplyMention(message.text);
+    // Parse reply info from message text
+    final replyInfo = ChannelMessage.parseReplyMention(message.text);
     ChannelMessage processedMessage = message;
 
-    if (replyInfo != null) {
+    if (replyInfo != null &&
+        message.isOutgoing &&
+        message.replyToMessageId == null) {
+      // A message we send that starts with an @mention but wasn't sent with
+      // Reply is a mention, not a reply: it names the person and points at
+      // no message. The text is stored without the prefix, as replies are,
+      // so reaction and edit hashes match what other apps compute.
+      processedMessage = message.copyWith(
+        text: replyInfo.actualMessage,
+        replyToSenderName: replyInfo.mentionedNode,
+      );
+    } else if (replyInfo != null) {
       // Outgoing replies already carry the selected target. The wire format
       // only names the sender, so incoming replies fall back to that
       // sender's most recent message.
