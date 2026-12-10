@@ -127,7 +127,7 @@ The app bar overflow menu (⋮) has **Filter messages in this channel** (shown w
 
 ### Mentions (Channel Chat Only)
 
-Type `@` in a channel's composer and a list comes up above it: everyone who has written in that channel, from its whole stored history (the last 1,000 messages), the most recent writer first. Keep typing to narrow it: names that start with what you typed come first, then names that contain it, ignoring case. Names with spaces still match (`@tae's t1`). Tap a name to put `@[name] ` in the message, the mention format other MeshCore apps and Wadamesh TAK standalones show as a mention. The list hides when nothing matches, after a finished `@[name]`, or for an `@` inside a word (an email address).
+Type `@` in a channel's composer and a list comes up above it: everyone who has written in that channel, from its whole stored history (the last 1,000 messages), the most recent writer first. Keep typing to narrow it: names that start with what you typed come first, then names that contain it, ignoring case. Names with spaces still match (`@tae's t1`). Tap a name to put `@[name] ` in the message, the mention format other MeshCore apps and Wadamesh TAK standalones show as a mention. A message you send this way stays a mention in your own chat (it isn't turned into a reply to that person's last message), and any `@[name]` in a message, sent or received, shows inline as a highlighted **@name**, as in the official app. Apps that read a leading `@[name]` as a reply, such as MeshCore One, may still show it as one, since the wire format is the same. The list hides when nothing matches, after a finished `@[name]`, or for an `@` inside a word (an email address).
 
 ### Resend
 

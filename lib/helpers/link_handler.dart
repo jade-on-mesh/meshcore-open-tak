@@ -289,6 +289,41 @@ class LinkHandler {
 /// Extends [TapGestureRecognizer] so Flutter's paragraph/editable semantics
 /// recognize it as a tappable link while also forwarding pointers to an owned
 /// [LongPressGestureRecognizer] in the same gesture arena.
+/// An `@[Name]` mention inside message text, shown as `@Name`.
+class _MentionElement extends LinkifyElement {
+  _MentionElement(String name) : super('@$name');
+}
+
+/// Turns `@[Name]` in plain text runs into [_MentionElement]s, the way the
+/// official MeshCore app shows mentions.
+class _MentionLinkifier extends Linkifier {
+  const _MentionLinkifier();
+
+  static final _pattern = RegExp(r'@\[([^\]\n]{1,64})\]');
+
+  @override
+  List<LinkifyElement> parse(
+    List<LinkifyElement> elements,
+    LinkifyOptions options,
+  ) {
+    final out = <LinkifyElement>[];
+    for (final e in elements) {
+      if (e is! TextElement) {
+        out.add(e);
+        continue;
+      }
+      var last = 0;
+      for (final m in _pattern.allMatches(e.text)) {
+        if (m.start > last) out.add(TextElement(e.text.substring(last, m.start)));
+        out.add(_MentionElement(m.group(1)!));
+        last = m.end;
+      }
+      if (last < e.text.length) out.add(TextElement(e.text.substring(last)));
+    }
+    return out;
+  }
+}
+
 class _CoordinateGestureRecognizer extends TapGestureRecognizer {
   final LongPressGestureRecognizer _longPress;
 
@@ -367,8 +402,11 @@ class _InteractiveMessageTextState extends State<_InteractiveMessageText> {
 
   void _rebuildItems() {
     // MeshCore Open TAK: a #hashtag opens (or adds) that hashtag channel.
-    final elements = const HashtagLinkifier().parse(
-      CoordinateParser.linkifyWithCoordinates(widget.text),
+    final elements = const _MentionLinkifier().parse(
+      const HashtagLinkifier().parse(
+        CoordinateParser.linkifyWithCoordinates(widget.text),
+        CoordinateParser.linkifyOptions,
+      ),
       CoordinateParser.linkifyOptions,
     );
     _items = [
@@ -413,6 +451,15 @@ class _InteractiveMessageTextState extends State<_InteractiveMessageText> {
     TextStyle effectiveCoordinateStyle,
   ) {
     final element = item.element;
+    if (element is _MentionElement) {
+      return TextSpan(
+        text: element.text,
+        style: effectiveLinkStyle.copyWith(
+          fontWeight: FontWeight.w600,
+          decoration: TextDecoration.none,
+        ),
+      );
+    }
     if (element is CoordinateElement) {
       return TextSpan(
         text: element.text,

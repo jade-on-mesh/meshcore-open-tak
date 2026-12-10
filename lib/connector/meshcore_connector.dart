@@ -14024,8 +14024,12 @@ class MeshCoreConnector extends ChangeNotifier {
       if (reactionInfo.hashType == HashType.ours) return null;
     }
 
-    // Parse reply info from message text
-    final replyInfo = ChannelMessage.parseReplyMention(message.text);
+    // Parse reply info from message text. A message we send that starts
+    // with an @mention but wasn't sent with Reply is a mention, not a reply:
+    // it stays as written, like the official app shows it.
+    final replyInfo = message.isOutgoing && message.replyToMessageId == null
+        ? null
+        : ChannelMessage.parseReplyMention(message.text);
     ChannelMessage processedMessage = message;
 
     if (replyInfo != null) {
