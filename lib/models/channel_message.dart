@@ -133,12 +133,24 @@ class ChannelMessage {
 
   bool get isFiltered => filterReason != null;
 
-  /// Full wire/sent text, restoring the `@[sender] ` reply prefix when it
-  /// was split into [replyToSenderName] on storage.
+  /// Whether the bubble quotes the message this one answers. Only a reply
+  /// sent from this app with Reply knows its message: on the air a reply is
+  /// just `@[Name] text`, the same as a mention, so a received one shows as
+  /// a mention (as the official app does).
+  bool get showsReplyQuote => isOutgoing && replyToMessageId != null;
+
+  /// The `@[Name] ` a received reply or a mention starts with, for showing
+  /// inline in the text; empty when the bubble quotes the message instead.
+  String get inlineMentionPrefix {
+    final name = replyToSenderName;
+    if (showsReplyQuote || name == null || name.isEmpty) return '';
+    return '@[$name] ';
+  }
+
+  /// Full wire/sent text, restoring the `@[sender] ` reply or mention prefix
+  /// when it was split into [replyToSenderName] on storage.
   String get fullText {
-    if (replyToMessageId != null &&
-        replyToSenderName != null &&
-        replyToSenderName!.isNotEmpty) {
+    if (replyToSenderName != null && replyToSenderName!.isNotEmpty) {
       return '@[$replyToSenderName] $text';
     }
     return text;

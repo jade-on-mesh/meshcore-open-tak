@@ -74,4 +74,43 @@ void main() {
     );
     expect(gifReply.fullText, '@[Alice] g:abc123');
   });
+
+  test('only our own replies quote; a received one shows the name inline', () {
+    final ownReply = ChannelMessage(
+      senderName: 'Me',
+      text: 'answer',
+      timestamp: DateTime(2026, 1, 1, 12),
+      isOutgoing: true,
+      replyToMessageId: 'msg-1',
+      replyToSenderName: 'Alice',
+      replyToText: 'question',
+    );
+    expect(ownReply.showsReplyQuote, isTrue);
+    expect(ownReply.inlineMentionPrefix, '');
+
+    final received = ChannelMessage(
+      senderName: 'Bob',
+      text: 'answer',
+      timestamp: DateTime(2026, 1, 1, 12),
+      isOutgoing: false,
+      replyToMessageId: 'msg-1',
+      replyToSenderName: 'Alice',
+      replyToText: 'question',
+    );
+    expect(received.showsReplyQuote, isFalse);
+    expect(received.inlineMentionPrefix, '@[Alice] ');
+  });
+
+  test('a sent mention names the person and points at no message', () {
+    final mention = ChannelMessage(
+      senderName: 'Me',
+      text: 'any cat pics?',
+      timestamp: DateTime(2026, 1, 1, 12),
+      isOutgoing: true,
+      replyToSenderName: 'rfm0n',
+    );
+    expect(mention.showsReplyQuote, isFalse);
+    expect(mention.inlineMentionPrefix, '@[rfm0n] ');
+    expect(mention.fullText, '@[rfm0n] any cat pics?');
+  });
 }
