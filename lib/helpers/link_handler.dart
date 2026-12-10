@@ -314,7 +314,8 @@ class _MentionLinkifier extends Linkifier {
       }
       var last = 0;
       for (final m in _pattern.allMatches(e.text)) {
-        if (m.start > last) out.add(TextElement(e.text.substring(last, m.start)));
+        if (m.start > last)
+          out.add(TextElement(e.text.substring(last, m.start)));
         out.add(_MentionElement(m.group(1)!));
         last = m.end;
       }
