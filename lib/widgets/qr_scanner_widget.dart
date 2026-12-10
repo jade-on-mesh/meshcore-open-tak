@@ -75,7 +75,9 @@ Future<String?> pickQrCodeFromPicture(
   // mobile_scanner reads pictures on Android, iOS and macOS; elsewhere the
   // app's own decoder does.
   if (!PlatformInfo.isWeb &&
-      (PlatformInfo.isAndroid || PlatformInfo.isIOS || PlatformInfo.isMacOS)) {
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS)) {
     final controller = MobileScannerController();
     try {
       final capture = await controller.analyzeImage(image.path);

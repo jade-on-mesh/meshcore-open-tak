@@ -51,6 +51,11 @@ void main() {
       return null;
     });
     await notifications.initialize();
+    // MeshCore Open TAK: initialize() already routes a tap that launched the
+    // app; count only what the reattach does.
+    launchDetailsCalls = 0;
+    platformCalls.clear();
+    notifications.pendingTap.value = null;
   });
 
   tearDown(() {

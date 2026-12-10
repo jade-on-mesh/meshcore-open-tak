@@ -27,8 +27,12 @@ final Uri _contributorsUrl = Uri.https(
 
 /// Version label for Settings and About.
 Future<String> loadAppVersionLabel() async {
-  final info = await PackageInfo.fromPlatform();
-  return '${info.version} BETA';
+  try {
+    final info = await PackageInfo.fromPlatform();
+    return '${info.version} BETA';
+  } catch (_) {
+    return '';
+  }
 }
 
 /// App name, version, description, source code, licenses and credits.

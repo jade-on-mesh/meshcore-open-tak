@@ -448,7 +448,7 @@ void main() {
     await settle();
 
     final rows = <String, Type>{
-      _l10n.settings_nodeName: NodeNameScreen,
+      _l10n.settings_infoName: NodeNameScreen,
       _l10n.settings_radioSettings: RadioSettingsScreen,
       _l10n.settings_location: LocationSettingsScreen,
       _l10n.settings_contactSettings: ContactSettingsScreen,

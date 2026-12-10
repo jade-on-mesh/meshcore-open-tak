@@ -232,6 +232,8 @@ class ChatComposer extends StatelessWidget {
         maxBytes: maxBytes,
         encoder: encoder,
         candidates: candidates,
+        // Built in place (not as a child ChatComposer), so the tree holds
+        // one composer.
         builder: (context, suggestions, acceptSelected) =>
             ChatComposer._withMentions(
               controller: controller,
@@ -251,7 +253,7 @@ class ChatComposer extends StatelessWidget {
               counterColorBuilder: counterColorBuilder,
               hintTarget: hintTarget,
               acceptMention: acceptSelected,
-            ),
+            ).build(context),
       );
     }
     final look = ChatComposerLook.of(context);

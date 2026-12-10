@@ -32,6 +32,8 @@ import 'package:meshcore_open/services/ui_view_state_service.dart';
 import 'package:meshcore_open/storage/prefs_manager.dart';
 import 'package:meshcore_open/theme/mesh_theme.dart';
 
+import '../helpers/fork_providers.dart';
+
 /// Multi-select in channels, direct chats and rooms: taps must register
 /// within 250 ms (no double-tap recognizer may hold them back), and direct
 /// and room chats offer the same bulk actions as channels.
@@ -607,6 +609,7 @@ Future<(MeshCoreConnector, List<SingleChildWidget>)> _connect(
     connector,
     <SingleChildWidget>[
       ChangeNotifierProvider.value(value: connector),
+      ...await forkProviders(tester, connector),
       ChangeNotifierProvider.value(value: retry),
       ChangeNotifierProvider.value(value: PathHistoryService(storage)),
       ChangeNotifierProvider.value(value: settings),

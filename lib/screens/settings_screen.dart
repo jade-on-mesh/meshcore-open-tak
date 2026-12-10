@@ -690,6 +690,8 @@ class _CompanionUpdateTileState extends State<_CompanionUpdateTile> {
   Future<String?>? _board;
 
   Future<String?> _readBoard(MeshCoreConnector connector) async {
+    // The review radio has no CLI; asking would only wait for the timeout.
+    if (connector.isReviewMode) return connector.manufacturerName;
     try {
       return await connector.executeLocalCliCommand('board');
     } catch (_) {

@@ -47,6 +47,8 @@ import 'package:meshcore_open/widgets/message_bubble_frame.dart';
 import 'package:meshcore_open/widgets/message_hover_actions.dart';
 import 'package:meshcore_open/widgets/received_image_message.dart';
 
+import '../helpers/fork_providers.dart';
+
 final _l10n = lookupAppLocalizations(const Locale('en'));
 final _radioKey = Uint8List.fromList(List<int>.generate(32, (i) => 0xA0 + i));
 final _radioHex = pubKeyToHex(_radioKey);
@@ -189,6 +191,7 @@ Future<MeshCoreConnector> _pump(
     MultiProvider(
       providers: [
         ChangeNotifierProvider<MeshCoreConnector>.value(value: connector),
+        ...await forkProviders(tester, connector),
         ChangeNotifierProvider.value(value: MessageRetryService()),
         ChangeNotifierProvider.value(value: PathHistoryService(storage)),
         ChangeNotifierProvider.value(value: settings),

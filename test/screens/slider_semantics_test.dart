@@ -23,6 +23,8 @@ import 'package:meshcore_open/widgets/chat_background.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/fork_providers.dart';
+
 final _l10n = lookupAppLocalizations(const Locale('en'));
 
 class _UnusedCacheManager implements BaseCacheManager {
@@ -84,6 +86,7 @@ void main() {
       MultiProvider(
         providers: [
           ChangeNotifierProvider.value(value: connector),
+          ...await forkProviders(tester, connector),
           ChangeNotifierProvider.value(value: settings),
           ChangeNotifierProvider<MapTileCacheService>.value(value: tiles),
           ChangeNotifierProvider.value(value: paths),

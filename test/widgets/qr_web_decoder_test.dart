@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:meshcore_open/l10n/app_localizations.dart';
 import 'package:meshcore_open/utils/platform_info.dart';
 import 'package:meshcore_open/widgets/qr_scanner_widget.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -26,7 +27,11 @@ Future<List<String>> _scriptUrlsSet(WidgetTester tester, bool isWeb) async {
     PlatformInfo.debugIsWebOverride = null;
   });
   await tester.pumpWidget(
-    MaterialApp(home: QrScannerWidget(onScanned: (_) {})),
+    MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: QrScannerWidget(onScanned: (_) {}),
+    ),
   );
   return platform.urls;
 }

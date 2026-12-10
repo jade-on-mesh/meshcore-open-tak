@@ -45,6 +45,8 @@ import 'package:meshcore_open/theme/mesh_theme.dart';
 import 'package:meshcore_open/utils/platform_info.dart';
 import 'package:meshcore_open/widgets/right_click_menu_area.dart';
 
+import '../helpers/fork_providers.dart';
+
 final _l10n = lookupAppLocalizations(const Locale('en'));
 final _radioKey = Uint8List.fromList(List<int>.generate(32, (i) => 0xA0 + i));
 final _radioHex = pubKeyToHex(_radioKey);
@@ -122,6 +124,7 @@ Future<void> _pump(
     MultiProvider(
       providers: [
         ChangeNotifierProvider<MeshCoreConnector>.value(value: connector),
+        ...await forkProviders(tester, connector),
         ChangeNotifierProvider.value(value: MessageRetryService()),
         ChangeNotifierProvider.value(value: PathHistoryService(storage)),
         ChangeNotifierProvider.value(value: settings),

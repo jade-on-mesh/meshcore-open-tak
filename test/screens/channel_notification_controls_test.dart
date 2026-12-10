@@ -34,6 +34,8 @@ import 'package:meshcore_open/storage/last_radio_store.dart';
 import 'package:meshcore_open/storage/prefs_manager.dart';
 import 'package:meshcore_open/theme/mesh_theme.dart';
 
+import '../helpers/fork_providers.dart';
+
 import '../services/fake_web_notifications_plugin.dart';
 
 final _l10n = lookupAppLocalizations(const Locale('en'));
@@ -83,6 +85,7 @@ Future<MeshCoreConnector> _pump(
     MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: connector),
+        ...await forkProviders(tester, connector),
         ChangeNotifierProvider.value(value: MessageRetryService()),
         ChangeNotifierProvider.value(value: PathHistoryService(storage)),
         ChangeNotifierProvider.value(value: settings),

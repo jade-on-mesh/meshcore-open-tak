@@ -21,6 +21,8 @@ import 'package:meshcore_open/widgets/mesh_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/fork_providers.dart';
+
 final _l10n = lookupAppLocalizations(const Locale('en'));
 
 class _Connector extends MeshCoreConnector {
@@ -127,6 +129,7 @@ void main() {
       MultiProvider(
         providers: [
           ChangeNotifierProvider<MeshCoreConnector>.value(value: connector),
+          ...await forkProviders(tester, connector),
           ChangeNotifierProvider.value(value: settings),
           ChangeNotifierProvider.value(value: paths),
           ChangeNotifierProvider.value(value: viewState),

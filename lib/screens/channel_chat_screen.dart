@@ -1600,8 +1600,8 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
                                               run: _runAt(
                                                 layout,
                                                 messages,
+                                                slots,
                                                 index,
-                                                rowCount,
                                               ),
                                             );
                                           } else if (row.mcoimg != null) {
@@ -1646,9 +1646,7 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
                                               MeshChatLook.of(
                                                 context,
                                               ).pauseBetween(
-                                                layout
-                                                    .rowAt(index + 1, messages)
-                                                    .receivedAt,
+                                                slots[index + 1].at,
                                                 row.receivedAt,
                                               );
                                           if (isUnreadAnchor ||
@@ -2035,12 +2033,20 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
   ChatRun _runAt(
     _TranscriptLayout layout,
     List<ChannelMessage> messages,
+    List<ChannelTimelineSlot> slots,
     int index,
-    int rowCount,
   ) {
     final look = MeshChatLook.of(context);
     if (!look.groupsRuns) return ChatRun.solo;
-    final row = layout.rowAt(index, messages);
+    // [index] counts timeline slots, which include game notices; a notice
+    // between two messages breaks the run.
+    _ChannelChatRow? rowAtSlot(int i) {
+      if (i < 0 || i >= slots.length) return null;
+      final layoutIndex = slots[i].layoutIndex;
+      return layoutIndex == null ? null : layout.rowAt(layoutIndex, messages);
+    }
+
+    final row = rowAtSlot(index)!;
     final message = row.message;
     if (message == null) return ChatRun.solo;
     final dividerId = _unreadDividerMessageId;
@@ -2056,10 +2062,11 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
     }
 
     // The list is reversed: index + 1 is the older row, index - 1 the newer.
+    final older = rowAtSlot(index + 1);
+    final newer = rowAtSlot(index - 1);
     return ChatRun(
-      joinsAbove:
-          index + 1 < rowCount && joins(layout.rowAt(index + 1, messages), row),
-      joinsBelow: index > 0 && joins(row, layout.rowAt(index - 1, messages)),
+      joinsAbove: older != null && joins(older, row),
+      joinsBelow: newer != null && joins(row, newer),
     );
   }
 
