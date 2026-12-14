@@ -8,9 +8,10 @@ name: AEIC ncnn models (publish)
 # manifest.json (format 2): every file (name, size, sha256) and every archive
 # (asset, size, sha256, the files in it).
 #
-# Called by aeic-ncnn-models.yml after an export. On a push that changes this
-# file it republishes the pack from run 38501332975 (the v1 export), which is
-# how v1 was published without exporting twice.
+# Called by aeic-ncnn-models.yml after an export, which passes the run to
+# publish from. (v1 was published once from run 38501332975 by a push
+# trigger here; that run's artifacts have expired, and the trigger fired on
+# every new branch with merges, failing, so it is gone.)
 
 on:
   workflow_call:
@@ -18,11 +19,6 @@ on:
       run_id:
         type: string
         required: true
-  push:
-    paths:
-      - .github/workflows/aeic-ncnn-publish.yml
-    branches-ignore:
-      - main
 
 permissions:
   contents: write
@@ -30,7 +26,7 @@ permissions:
 
 env:
   TAG: aeic-ncnn-ft2-512-v1
-  RUN_ID: ${{ inputs.run_id || '38501332975' }}
+  RUN_ID: ${{ inputs.run_id }}
 
 jobs:
   publish:
