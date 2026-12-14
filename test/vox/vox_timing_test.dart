@@ -443,11 +443,12 @@ void main() {
     expect(voxStallBackoff(w, 9, even: true), voxStallBackoffEvenCap);
     // A started answer isn't asked over: the first request from Alley Cat
     // (Dec 13 log) asked for 17 packets ~2.3 s apart, first one at 4.3 s.
+    // With the repair packets a holder adds for loss: 17 + 6.
     expect(
       voxAnswerLeftMs(asked: 17, gapMs: 2297, sinceFirstMs: 10300),
-      16 * 2297 + 1000 - 10300,
+      22 * 2297 + 1000 - 10300,
     );
-    expect(voxAnswerLeftMs(asked: 17, gapMs: 2297, sinceFirstMs: 40000), 0);
+    expect(voxAnswerLeftMs(asked: 17, gapMs: 2297, sinceFirstMs: 60000), 0);
     expect(voxAnswerLeftMs(asked: 1, gapMs: 2297, sinceFirstMs: 0), 0);
     // Repair packets held stand in for missing ones (Dec 13 logs).
     expect(voxRepairAwareAsk(missing: 11, held: 9), 3);
@@ -455,5 +456,20 @@ void main() {
     expect(voxRepairAwareAsk(missing: 9, held: 12), 1);
     expect(voxRepairAwareAsk(missing: 0, held: 3), 0);
     expect(voxRepairAwareAsk(missing: 4, held: 1), 4);
+    // A lossy route asks for more: 7 missing, 4 held, half came (Dec 13).
+    expect(voxRepairAwareAsk(missing: 7, held: 4, arrivalPct: 50), 7);
+    expect(voxRepairAwareAsk(missing: 11, held: 9, arrivalPct: 50), 6);
+    expect(voxRepairAwareAsk(missing: 11, held: 9, arrivalPct: 10), 11);
+    expect(voxArrivalPct(gained: 2, asked: 4), 50);
+    expect(voxArrivalPct(gained: 0, asked: 4), voxMinArrivalPct);
+    expect(voxArrivalPct(gained: 9, asked: 4), 100);
+    expect(voxArrivalPct(gained: 0, asked: 0), 100);
+    // Repair packets count toward a stall budget (Dec 13: 5 + 9 of 17).
+    expect(voxPiecesHeld(packets: 5, repairs: 9, total: 17), 14);
+    expect(voxPiecesHeld(packets: 10, repairs: 9, total: 17), 17);
+    expect(
+      voxStallBudget(voxPiecesHeld(packets: 5, repairs: 9, total: 17), 17),
+      8,
+    );
   });
 }

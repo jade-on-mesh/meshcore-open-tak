@@ -227,6 +227,12 @@ class _IncomingClip {
   bool sentDmRequest = false;
   _Method? lastMethod;
   int packetsAtLastAttempt = 0;
+
+  /// Packets and repair packets here at the latest request
+  /// (voxPiecesHeld), and how much of the answer before it came
+  /// (voxArrivalPct).
+  int piecesAtLastAttempt = 0;
+  int lastArrivalPct = 100;
   int stalls = 0;
 
   /// Highest packet index asked for in the latest request (sent last).
@@ -1683,7 +1689,15 @@ class VoxVoiceService extends ChangeNotifier {
         clip.envelope.sessionId,
       );
     }
+    final piecesNow = _piecesHeld(clip);
+    if (clip.askedCount > 0) {
+      clip.lastArrivalPct = voxArrivalPct(
+        gained: piecesNow - clip.piecesAtLastAttempt,
+        asked: clip.askedCount,
+      );
+    }
     clip.packetsAtLastAttempt = clip.packets.length;
+    clip.piecesAtLastAttempt = piecesNow;
     final missingNow = clip.missing;
     clip.expectedLast = missingNow.isEmpty
         ? clip.envelope.totalPackets - 1
@@ -1701,11 +1715,16 @@ class VoxVoiceService extends ChangeNotifier {
     // many missing packets, so ask only for the rest (and one spare).
     final held = clip.fountain.length;
     if (_even && _fountainOn && want != null && held > 0) {
-      final n = voxRepairAwareAsk(missing: want.length, held: held);
+      final n = voxRepairAwareAsk(
+        missing: want.length,
+        held: held,
+        arrivalPct: clip.lastArrivalPct,
+      );
       if (n < want.length) {
         _logEvent(
           '$held repair packets here: asking for $n of the '
-          '${want.length} missing',
+          '${want.length} missing (${clip.lastArrivalPct}% of the last '
+          'answer came)',
           clip.envelope.sessionId,
         );
         want = want.sublist(0, n);
@@ -1862,6 +1881,12 @@ class VoxVoiceService extends ChangeNotifier {
   int _clipHops(_IncomingClip clip) =>
       forcedRoute?.hops ?? max(clip.sender?.pathLength ?? 3, 0);
 
+  int _piecesHeld(_IncomingClip clip) => voxPiecesHeld(
+    packets: clip.packets.length,
+    repairs: clip.fountain.length,
+    total: clip.envelope.totalPackets,
+  );
+
   Duration _waitFor(_IncomingClip clip) {
     final perPacket = _burstGap(clip);
     // Trips before the first voice packet lands: request out + packet back.
@@ -2010,9 +2035,11 @@ class VoxVoiceService extends ChangeNotifier {
         return;
       }
     }
-    final progressed = clip.packets.length > clip.packetsAtLastAttempt;
+    // Repair packets count: each stands in for a missing packet.
+    final pieces = _piecesHeld(clip);
+    final progressed = pieces > clip.piecesAtLastAttempt;
     final total = clip.envelope.totalPackets;
-    final stallBudget = voxStallBudget(clip.packets.length, total, even: _even);
+    final stallBudget = voxStallBudget(pieces, total, even: _even);
     _logEvent(
       'timeout after ${clip.lastMethod?.name}: '
       '${clip.packets.length}/${clip.envelope.totalPackets} packets'

@@ -65,8 +65,10 @@ int voxMarkedStallWaitMs(int left, int gapMs) => min(
 
 /// Even faster MediaMesh: how much longer an answer that has started
 /// arriving could still be coming, so a request isn't asked again while
-/// it's on the air: [asked] packets [gapMs] apart from the first one heard
-/// [sinceFirstMs] ago, and a second over. 0 when it could be over. On a
+/// it's on the air: [asked] packets and the repair packets a holder adds for
+/// loss (up to a third more, voxFountainNeededAt at 25%), [gapMs] apart from
+/// the first one heard [sinceFirstMs] ago, and a second over. 0 when it
+/// could be over. On a
 /// lossy route (5-6 hops from Alley Cat, Dec 2026) a stall cut the first
 /// answer off at 3 of 17 packets after 14.6 s, while the holder still had
 /// 30 s of it to send; the next request then waited out a 50 s busy hold.
@@ -76,7 +78,8 @@ int voxAnswerLeftMs({
   required int sinceFirstMs,
 }) {
   if (asked <= 1 || gapMs <= 0) return 0;
-  final left = (asked - 1) * gapMs + 1000 - sinceFirstMs;
+  final sent = asked + (asked + 2) ~/ 3;
+  final left = (sent - 1) * gapMs + 1000 - sinceFirstMs;
   return left > 0 ? left : 0;
 }
 
@@ -86,11 +89,50 @@ int voxAnswerLeftMs({
 /// won't help. A holder sizes its answer to the list, so asking for all of
 /// them sent 4-5x the repair packets needed (two logs, Dec 2026: 11 asked
 /// for with 9 held, 2 needed).
-int voxRepairAwareAsk({required int missing, required int held}) {
+///
+/// [arrivalPct]: how much of the last answer came (voxArrivalPct). Holders
+/// size repair packets for at most 25% loss, so on a route losing more the
+/// ask grows to make up for it (needing 3 with half coming: 6), at most all
+/// that's missing. A log from Dec 13 asked for 4 with 4 held on a route
+/// where half came, and took 7 requests.
+int voxRepairAwareAsk({
+  required int missing,
+  required int held,
+  int arrivalPct = 100,
+}) {
   if (missing <= 0) return 0;
   if (held <= 0) return missing;
-  final n = missing - held + 1;
-  return n < 1 ? 1 : (n > missing ? missing : n);
+  final need = missing - held + 1;
+  if (need < 1) return 1;
+  final pct = arrivalPct.clamp(voxMinArrivalPct, 100);
+  final n = (need * 100 + pct - 1) ~/ pct;
+  return n > missing ? missing : n;
+}
+
+/// The least of an answer [voxArrivalPct] counts as coming: below it, ask
+/// for everything missing.
+const int voxMinArrivalPct = 25;
+
+/// How much of the last answer came, as a percentage: [gained] packets and
+/// repair packets since a request for [asked]. 100 with no request yet.
+int voxArrivalPct({required int gained, required int asked}) {
+  if (asked <= 0) return 100;
+  final p = gained * 100 ~/ asked;
+  return p.clamp(voxMinArrivalPct, 100);
+}
+
+/// Packets and repair packets here, which a repair packet stands in for one
+/// of, at most [total]: how far along a transfer is, for its stall budget
+/// and whether a request brought anything. A transfer holding 5 of 17
+/// packets and 9 repair packets (14 of 17) gave up as if it had 5 (Dec 13,
+/// 2026).
+int voxPiecesHeld({
+  required int packets,
+  required int repairs,
+  required int total,
+}) {
+  final n = packets + repairs;
+  return n > total ? total : n;
 }
 
 /// Packets in a row a burst or serve carries on through when the radio is
