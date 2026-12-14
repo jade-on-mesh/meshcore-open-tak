@@ -15320,6 +15320,60 @@ abstract class AppLocalizations {
   /// **'Zoom out'**
   String get mcoimg_zoomOut;
 
+  /// No description provided for @mecp_drill.
+  ///
+  /// In en, this message translates to:
+  /// **'DRILL'**
+  String get mecp_drill;
+
+  /// No description provided for @mecp_people.
+  ///
+  /// In en, this message translates to:
+  /// **'People: {count}'**
+  String mecp_people(int count);
+
+  /// No description provided for @mecp_senderTime.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} (sender\'s local time)'**
+  String mecp_senderTime(String time);
+
+  /// No description provided for @mecp_eta.
+  ///
+  /// In en, this message translates to:
+  /// **'ETA {duration}'**
+  String mecp_eta(String duration);
+
+  /// No description provided for @mecp_from.
+  ///
+  /// In en, this message translates to:
+  /// **'From {callsign}'**
+  String mecp_from(String callsign);
+
+  /// No description provided for @mecp_app.
+  ///
+  /// In en, this message translates to:
+  /// **'App: {name}'**
+  String mecp_app(String name);
+
+  /// No description provided for @mecp_language.
+  ///
+  /// In en, this message translates to:
+  /// **'Language: {code}'**
+  String mecp_language(String code);
+
+  /// No description provided for @mecp_maydayAlertsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'MECP MAYDAY alerts'**
+  String get mecp_maydayAlertsTitle;
+
+  /// No description provided for @mecp_maydayAlertsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'An MECP MAYDAY in a channel or direct message alerts like a team SOS, even in a channel set to mentions only (not a muted one). Drills don\'t.'**
+  String get mecp_maydayAlertsSubtitle;
+
   /// Shows the whole canvas
   ///
   /// In en, this message translates to:

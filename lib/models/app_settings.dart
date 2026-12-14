@@ -147,6 +147,10 @@ class AppSettings {
   final bool notificationsEnabled;
   final bool notifyOnNewMessage;
   final bool notifyOnNewChannelMessage;
+
+  /// MeshCore Open TAK: an MECP MAYDAY (lib/mecp/) in a channel or DM alerts
+  /// like a team SOS.
+  final bool mecpMaydayAlerts;
   final bool notifyOnNewAdvert;
 
   /// New-node notifications sound and vibrate. Off: they show quietly.
@@ -381,6 +385,7 @@ class AppSettings {
     this.notificationsEnabled = true,
     this.notifyOnNewMessage = true,
     this.notifyOnNewChannelMessage = true,
+    this.mecpMaydayAlerts = true,
     this.notifyOnNewAdvert = true,
     this.notifyAdvertAlerts = false,
     this.autoSendZeroHopAdvertOnGpsUpdate = false,
@@ -509,6 +514,7 @@ class AppSettings {
       'notifications_enabled': notificationsEnabled,
       'notify_on_new_message': notifyOnNewMessage,
       'notify_on_new_channel_message': notifyOnNewChannelMessage,
+      'mecp_mayday_alerts': mecpMaydayAlerts,
       'notify_on_new_advert': notifyOnNewAdvert,
       'notify_advert_alerts': notifyAdvertAlerts,
       'auto_send_zero_hop_advert_on_gps_update':
@@ -691,6 +697,7 @@ class AppSettings {
       notifyOnNewMessage: json['notify_on_new_message'] as bool? ?? true,
       notifyOnNewChannelMessage:
           json['notify_on_new_channel_message'] as bool? ?? true,
+      mecpMaydayAlerts: json['mecp_mayday_alerts'] as bool? ?? true,
       notifyOnNewAdvert: json['notify_on_new_advert'] as bool? ?? true,
       notifyAdvertAlerts: json['notify_advert_alerts'] as bool? ?? false,
       autoSendZeroHopAdvertOnGpsUpdate:
@@ -894,6 +901,7 @@ class AppSettings {
     bool? notificationsEnabled,
     bool? notifyOnNewMessage,
     bool? notifyOnNewChannelMessage,
+    bool? mecpMaydayAlerts,
     bool? notifyOnNewAdvert,
     bool? notifyAdvertAlerts,
     bool? autoSendZeroHopAdvertOnGpsUpdate,
@@ -1005,6 +1013,7 @@ class AppSettings {
       notifyOnNewMessage: notifyOnNewMessage ?? this.notifyOnNewMessage,
       notifyOnNewChannelMessage:
           notifyOnNewChannelMessage ?? this.notifyOnNewChannelMessage,
+      mecpMaydayAlerts: mecpMaydayAlerts ?? this.mecpMaydayAlerts,
       notifyOnNewAdvert: notifyOnNewAdvert ?? this.notifyOnNewAdvert,
       notifyAdvertAlerts: notifyAdvertAlerts ?? this.notifyAdvertAlerts,
       autoSendZeroHopAdvertOnGpsUpdate:

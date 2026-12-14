@@ -1,0 +1,202 @@
+{
+  "language": "no",
+  "language_name": "Norsk",
+  "language_name_en": "Norwegian",
+  "language_name_latin": "Norsk",
+  "flag_emoji": "🇳🇴",
+  "text_direction": "ltr",
+  "severities": {
+    "0": {
+      "local": "MAYDAY",
+      "label": "MAYDAY / Livstruende"
+    },
+    "1": {
+      "local": "HASTER",
+      "label": "HASTER / Tidskritisk"
+    },
+    "2": {
+      "local": "SIKKERHET",
+      "label": "SIKKERHET / Viktig"
+    },
+    "3": {
+      "local": "RUTINE",
+      "label": "RUTINE / Normal"
+    }
+  },
+  "categories": {
+    "M": {
+      "name": "Medisinsk",
+      "icon": "medical"
+    },
+    "T": {
+      "name": "Terreng / Infrastruktur",
+      "icon": "terrain"
+    },
+    "W": {
+      "name": "Vær / Miljø",
+      "icon": "weather"
+    },
+    "S": {
+      "name": "Forsyninger",
+      "icon": "supplies"
+    },
+    "P": {
+      "name": "Posisjon / Bevegelse",
+      "icon": "position"
+    },
+    "C": {
+      "name": "Koordinering",
+      "icon": "coordination"
+    },
+    "R": {
+      "name": "Respons",
+      "icon": "response"
+    },
+    "D": {
+      "name": "Øvelse / Test",
+      "icon": "drill"
+    },
+    "L": {
+      "name": "Liv / Fritid",
+      "icon": "leisure"
+    },
+    "X": {
+      "name": "Trussel / Sikkerhet",
+      "icon": "threat"
+    },
+    "H": {
+      "name": "Tilgjengelige ressurser",
+      "icon": "resources"
+    },
+    "B": {
+      "name": "Nødsignal",
+      "icon": "beacon"
+    }
+  },
+  "codes": {
+    "M01": "Skade",
+    "M02": "Bevisstløs person",
+    "M03": "Pustevansker",
+    "M04": "Hjertehendelse",
+    "M05": "Hypotermi",
+    "M06": "Kraftig blødning",
+    "M07": "Brudd / immobil",
+    "M08": "Brannskader",
+    "M09": "Flere skadde",
+    "M10": "Død",
+    "M11": "Dyrebitt / stikk",
+    "M12": "Allergisk reaksjon / anafylaksi",
+    "M13": "Forgiftning / giftig eksponering",
+    "M14": "Personer funnet i live",
+    "M15": "Område søkt, ingen ofre funnet",
+    "M16": "Medisinsk forsyningsdropp nødvendig",
+    "M17": "Heteslag",
+    "M18": "Hjerneslag",
+    "M19": "Hodeskade",
+    "M20": "Medisinsk evakuering nødvendig",
+    "T01": "Vei sperret",
+    "T02": "Bro ødelagt",
+    "T03": "Bygning kollapset",
+    "T04": "Oversvømmelse",
+    "T05": "Jordskred",
+    "T06": "Strømbrudd",
+    "T07": "Brann",
+    "T08": "Snøskred",
+    "T09": "Sti ufremkommelig",
+    "T10": "Tilfluktsrom tilgjengelig",
+    "T11": "Drukning / vannredning nødvendig",
+    "T12": "Vannforurensning",
+    "T13": "Jordskjelv",
+    "T14": "Gasslekkasje",
+    "T15": "Kjemisk utslipp / HAZMAT",
+    "T16": "Kjøretøyulykke",
+    "T17": "Kjøretøybrann",
+    "T18": "Jernbaneskade / avsporing",
+    "T19": "Dam skadet / kollapset",
+    "T20": "Strømledning / mast nede",
+    "W01": "Storm nærmer seg",
+    "W02": "Null sikt",
+    "W03": "Ekstrem kulde",
+    "W04": "Ekstrem varme",
+    "W05": "Farlig luftkvalitet",
+    "W06": "Tsunami- / stormflovarsel",
+    "W07": "Tornado",
+    "W08": "Tropisk syklon / orkan",
+    "S01": "Trenger vann",
+    "S02": "Trenger mat",
+    "S03": "Trenger medisin",
+    "S04": "Trenger batteri / strøm",
+    "S05": "Trenger drivstoff",
+    "S06": "Trenger verktøy / utstyr",
+    "S07": "Trenger ly / plass for [N]pers.",
+    "P01": "Strandet / fastkjørt",
+    "P02": "Evakuerer mot",
+    "P03": "Søker ly på stedet",
+    "P04": "På vei til",
+    "P05": "Ved GPS-koordinater",
+    "P06": "Gått seg bort",
+    "P07": "Gruppen splittet",
+    "C01": "Send redning",
+    "C02": "Trenger transport",
+    "C03": "Videresend denne meldingen",
+    "C04": "Bekreft mottatt",
+    "C05": "Hvor mange personer",
+    "C06": "Hva er status",
+    "C07": "Kan du nå",
+    "C08": "Møtepunkt ved",
+    "R01": "Mottatt",
+    "R02": "Hjelp er underveis",
+    "R03": "Ankomst om [tid]",
+    "R04": "Kan ikke bistå",
+    "R05": "Omdirigerer til",
+    "R06": "Vent",
+    "R07": "Situasjon løst / alt klart",
+    "D01": "Dette er en øvelse",
+    "D02": "Dette er en test",
+    "D03": "Slutt på øvelse",
+    "D04": "Ignorer forrige — sendt ved feil",
+    "D05": "Slutt på test",
+    "L01": "Øl / drikke",
+    "L02": "Kaffe",
+    "L03": "Mat klar",
+    "L04": "Toppen nådd",
+    "L05": "Ved leiren",
+    "L06": "Forsinket",
+    "L07": "Godt signal her",
+    "L08": "Fotomulighet",
+    "L09": "Dyreliv observert",
+    "L10": "Flott utsikt",
+    "L11": "Gode forhold på stien",
+    "L12": "Dårlige forhold på stien",
+    "L13": "Trenger en pause",
+    "L14": "På vei hjem",
+    "L15": "God morgen / innsjekk",
+    "L16": "God natt",
+    "L17": "Takk",
+    "L18": "Har det gøy",
+    "L19": "Festival / arrangement her",
+    "L20": "Nodetest / ping",
+    "X01": "Farlig person / trussel i nærheten",
+    "X02": "Utrygt område — unngå",
+    "X03": "Skudd / eksplosjoner hørt",
+    "X04": "Sivil uro / fare i folkemengde",
+    "X05": "Tyveri / plyndring rapportert",
+    "X06": "Myndigheter / nødetater til stede",
+    "X07": "Kontrollpost / veisperring (myndigheter)",
+    "H01": "Vann tilgjengelig",
+    "H02": "Mat tilgjengelig",
+    "H03": "Medisinsk utstyr tilgjengelig",
+    "H04": "Strøm / lading tilgjengelig",
+    "H05": "Drivstoff tilgjengelig",
+    "H06": "Verktøy / utstyr tilgjengelig",
+    "H07": "Ly / plass for [N]pers.",
+    "H08": "Transport / kjøretøy tilgjengelig",
+    "B01": "Automatisk nødsignal aktivt — avsender svarer kanskje ikke",
+    "B02": "Nødsignal bekreftet — reduser sendingsfrekvens",
+    "B03": "Avbryt nødsignal — jeg har det bra"
+  },
+  "ui": {
+    "unknown_code": "Ukjent kode"
+  },
+  "deprecations": {}
+}

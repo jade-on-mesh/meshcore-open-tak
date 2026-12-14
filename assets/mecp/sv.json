@@ -1,0 +1,202 @@
+{
+  "language": "sv",
+  "language_name": "Svenska",
+  "language_name_en": "Swedish",
+  "language_name_latin": "Svenska",
+  "flag_emoji": "🇸🇪",
+  "text_direction": "ltr",
+  "severities": {
+    "0": {
+      "local": "NÖDLÄGE",
+      "label": "MAYDAY / Livshotande"
+    },
+    "1": {
+      "local": "BRÅDSKANDE",
+      "label": "URGENT / Tidskritiskt"
+    },
+    "2": {
+      "local": "SÄKERHET",
+      "label": "SAFETY / Viktigt"
+    },
+    "3": {
+      "local": "RUTIN",
+      "label": "ROUTINE / Normalt"
+    }
+  },
+  "categories": {
+    "M": {
+      "name": "Medicinskt",
+      "icon": "medical"
+    },
+    "T": {
+      "name": "Terräng / Infrastruktur",
+      "icon": "terrain"
+    },
+    "W": {
+      "name": "Väder / Miljö",
+      "icon": "weather"
+    },
+    "S": {
+      "name": "Förnödenheter",
+      "icon": "supplies"
+    },
+    "P": {
+      "name": "Position / Rörelse",
+      "icon": "position"
+    },
+    "C": {
+      "name": "Samordning",
+      "icon": "coordination"
+    },
+    "R": {
+      "name": "Respons",
+      "icon": "response"
+    },
+    "D": {
+      "name": "Övning / Test",
+      "icon": "drill"
+    },
+    "L": {
+      "name": "Vardag / Fritid",
+      "icon": "leisure"
+    },
+    "X": {
+      "name": "Hot / Säkerhet",
+      "icon": "threat"
+    },
+    "H": {
+      "name": "Har / Erbjuder resurser",
+      "icon": "resources"
+    },
+    "B": {
+      "name": "Nödsignal",
+      "icon": "beacon"
+    }
+  },
+  "codes": {
+    "M01": "Skada",
+    "M02": "Medvetslös person",
+    "M03": "Andningssvårigheter",
+    "M04": "Hjärthändelse",
+    "M05": "Hypotermi",
+    "M06": "Svår blödning",
+    "M07": "Fraktur / orörlig",
+    "M08": "Brännskador",
+    "M09": "Flera skadade",
+    "M10": "Avliden",
+    "M11": "Djurbett / sting",
+    "M12": "Allergisk reaktion / anafylaxi",
+    "M13": "Förgiftning / toxisk exponering",
+    "M14": "Personer lokaliserade vid liv",
+    "M15": "Område sökt, inga offer funna",
+    "M16": "Medicinsk förnödenhetsfällning behövs",
+    "M17": "Värmeslag",
+    "M18": "Stroke",
+    "M19": "Huvudtrauma",
+    "M20": "Medicinsk evakuering behövs",
+    "T01": "Väg blockerad",
+    "T02": "Bro utslagen",
+    "T03": "Byggnad raserad",
+    "T04": "Översvämning",
+    "T05": "Jordskred",
+    "T06": "Strömavbrott",
+    "T07": "Brand",
+    "T08": "Lavin",
+    "T09": "Väg oframkomlig",
+    "T10": "Skydd tillgängligt",
+    "T11": "Drunkning / vattenräddning behövs",
+    "T12": "Vattenförorening",
+    "T13": "Jordbävning",
+    "T14": "Gasläcka",
+    "T15": "Kemikalieutsläpp / HAZMAT",
+    "T16": "Fordonsolycka",
+    "T17": "Fordonsbrand",
+    "T18": "Järnvägsskada / urspårning",
+    "T19": "Damm skadad / rasad",
+    "T20": "Elledning / mast nere",
+    "W01": "Storm på väg",
+    "W02": "Noll sikt",
+    "W03": "Extrem kyla",
+    "W04": "Extrem värme",
+    "W05": "Farlig luftkvalitet",
+    "W06": "Tsunami / stormflod varning",
+    "W07": "Tornado",
+    "W08": "Tropisk cyklon / orkan",
+    "S01": "Behöver vatten",
+    "S02": "Behöver mat",
+    "S03": "Behöver medicin",
+    "S04": "Behöver batteri / ström",
+    "S05": "Behöver bränsle",
+    "S06": "Behöver verktyg / utrustning",
+    "S07": "Behöver skydd / plats för [N]pers",
+    "P01": "Strandsatt / fast",
+    "P02": "Evakuerar mot",
+    "P03": "Skyddar på plats",
+    "P04": "På väg till",
+    "P05": "Vid GPS-koordinater",
+    "P06": "Vilse",
+    "P07": "Grupp separerad",
+    "C01": "Skicka räddning",
+    "C02": "Behöver transport",
+    "C03": "Vidarebefordra detta meddelande",
+    "C04": "Bekräfta mottaget",
+    "C05": "Hur många personer",
+    "C06": "Vad är status",
+    "C07": "Kan ni nå",
+    "C08": "Mötesplats vid",
+    "R01": "Bekräftat",
+    "R02": "Hjälp på väg",
+    "R03": "Beräknad tid [tid]",
+    "R04": "Kan inte assistera",
+    "R05": "Omdirigerar till",
+    "R06": "Vänta",
+    "R07": "Situation löst / faran över",
+    "D01": "Detta är en övning",
+    "D02": "Detta är ett test",
+    "D03": "Slut på övning",
+    "D04": "Ignorera föregående — skickat av misstag",
+    "D05": "Slut på test",
+    "L01": "Öl / drycker",
+    "L02": "Kaffe",
+    "L03": "Mat klar",
+    "L04": "Toppen nådd",
+    "L05": "Vid lägret",
+    "L06": "Försenad",
+    "L07": "Bra signal här",
+    "L08": "Fototillfälle",
+    "L09": "Vilda djur observerade",
+    "L10": "Vacker utsikt",
+    "L11": "Bra ledförhållanden",
+    "L12": "Dåliga ledförhållanden",
+    "L13": "Behöver paus",
+    "L14": "På väg hem",
+    "L15": "God morgon / incheckning",
+    "L16": "God natt",
+    "L17": "Tack",
+    "L18": "Har kul",
+    "L19": "Festival / evenemang här",
+    "L20": "Nodtest / ping",
+    "X01": "Farlig person / hot i närheten",
+    "X02": "Område osäkert — undvik",
+    "X03": "Skottlossning / explosioner hörda",
+    "X04": "Civil oro / folksamlingsfara",
+    "X05": "Stöld / plundring rapporterad",
+    "X06": "Myndigheter / räddningstjänst på plats",
+    "X07": "Kontrollpunkt / vägavstängning (myndighet)",
+    "H01": "Har vatten tillgängligt",
+    "H02": "Har mat tillgänglig",
+    "H03": "Har sjukvårdsmaterial",
+    "H04": "Har ström / laddning",
+    "H05": "Har bränsle",
+    "H06": "Har verktyg / utrustning",
+    "H07": "Har skydd / plats för [N]pers",
+    "H08": "Har transport / fordon",
+    "B01": "Automatisk nödsignal aktiv — avsändaren kanske inte svarar",
+    "B02": "Nödsignal bekräftat — minska sändningsfrekvens",
+    "B03": "Avbryt nödsignal — jag mår bra"
+  },
+  "ui": {
+    "unknown_code": "Okänd kod"
+  },
+  "deprecations": {}
+}

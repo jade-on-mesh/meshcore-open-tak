@@ -21,6 +21,8 @@ import '../helpers/cyr2lat.dart';
 import '../helpers/message_url_image_helper.dart';
 import '../helpers/path_helper.dart';
 import '../helpers/reaction_helper.dart';
+import '../mecp/mecp.dart';
+import '../widgets/mecp_card.dart';
 import '../widgets/chat_chrome.dart';
 import '../widgets/chat_meta_below.dart';
 import '../widgets/message_status_icon.dart';
@@ -2785,7 +2787,19 @@ class _MessageBubble extends StatelessWidget {
           )
         : null;
 
+    // An MECP emergency or status line: shown decoded (lib/mecp/).
+    final mecp = MecpMessage.looksLike(messageText)
+        ? MecpMessage.tryParse(messageText)
+        : null;
+
     Widget buildTextContent() {
+      if (mecp != null) {
+        return MecpCard(
+          message: mecp,
+          textColor: textColor,
+          fontSize: bodyFontSize * textScale,
+        );
+      }
       return Row(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,

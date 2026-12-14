@@ -229,6 +229,10 @@ class AppSettingsService extends ChangeNotifier {
     await updateSettings(_settings.copyWith(notifyOnNewChannelMessage: value));
   }
 
+  Future<void> setMecpMaydayAlerts(bool value) async {
+    await updateSettings(_settings.copyWith(mecpMaydayAlerts: value));
+  }
+
   Future<void> setNotifyAdvertAlerts(bool value) async {
     await updateSettings(_settings.copyWith(notifyAdvertAlerts: value));
   }

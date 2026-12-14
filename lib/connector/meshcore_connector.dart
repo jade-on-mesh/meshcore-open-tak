@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:meshcore_open/storage/region_store.dart';
@@ -9,6 +10,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_blue_plus_platform_interface/flutter_blue_plus_platform_interface.dart';
 
+import '../mecp/mecp.dart';
+import '../mecp/mecp_codebook.dart';
 import '../utils/advert_signature.dart';
 import '../models/channel.dart';
 import '../models/channel_message.dart';
@@ -12574,7 +12577,19 @@ class MeshCoreConnector extends ChangeNotifier {
           !message.isCli &&
           _appSettingsService != null) {
         final settings = _appSettingsService!.settings;
-        if (settings.notificationsEnabled && settings.notifyOnNewMessage) {
+        // An MECP MAYDAY alerts like a team SOS (lib/mecp/).
+        final mayday =
+            settings.notificationsEnabled &&
+            (contact?.type == advTypeChat || contact?.type == advTypeRoom) &&
+            _maybeMecpMayday(
+              message.text,
+              senderName: contact?.name ?? 'Unknown',
+              where: contact?.name ?? 'Unknown',
+              key: '${message.senderKeyHex}${message.timestamp}${message.text}',
+            );
+        if (!mayday &&
+            settings.notificationsEnabled &&
+            settings.notifyOnNewMessage) {
           final msg = message; // capture for closure
           final c = contact; // capture contact reference
           unawaited(() async {
@@ -12988,9 +13003,7 @@ class MeshCoreConnector extends ChangeNotifier {
     if (channelIndex == null) return;
 
     final settings = _appSettingsService!.settings;
-    if (!settings.notificationsEnabled || !settings.notifyOnNewChannelMessage) {
-      return;
-    }
+    if (!settings.notificationsEnabled) return;
 
     final label = channelName ?? _channelDisplayName(channelIndex);
     final notificationMode = _appSettingsService!.getChannelNotificationMode(
@@ -13005,6 +13018,18 @@ class MeshCoreConnector extends ChangeNotifier {
     // [message] the caller captured. Go by the stored state.
     final stored = _loadedChannelMessage(channelIndex, message.messageId);
     if (stored != null && stored.isFiltered) return;
+
+    // An MECP MAYDAY alerts like a team SOS, whatever the channel's
+    // notification mode (short of muted).
+    if (_maybeMecpMayday(
+      message.text,
+      senderName: message.senderName,
+      where: label,
+      key: message.messageId,
+    )) {
+      return;
+    }
+    if (!settings.notifyOnNewChannelMessage) return;
 
     // Reuse translation result only if completed and non-empty; else use original text
     final resolvedText =
@@ -13041,6 +13066,62 @@ class MeshCoreConnector extends ChangeNotifier {
       );
     }());
   }
+
+  /// An MECP MAYDAY (severity 0, not a drill) in [text] from [senderName]:
+  /// alert at alarm importance, as a team SOS does. True when it alerted.
+  /// A sender gets one such alert a minute, so a repeated MAYDAY doesn't
+  /// stack up alarms.
+  bool _maybeMecpMayday(
+    String text, {
+    required String senderName,
+    required String where,
+    required String key,
+  }) {
+    if (!(_appSettingsService?.settings.mecpMaydayAlerts ?? false)) {
+      return false;
+    }
+    if (!MecpMessage.looksLike(text)) return false;
+    final m = MecpMessage.tryParse(text);
+    if (m == null || m.severity != MecpSeverity.mayday || m.isDrill) {
+      return false;
+    }
+    final now = DateTime.now();
+    final last = _mecpMaydayAt[senderName];
+    if (last != null && now.difference(last) < const Duration(minutes: 1)) {
+      return true;
+    }
+    _mecpMaydayAt[senderName] = now;
+    unawaited(() async {
+      // The codes in the phone's language (lib/mecp/mecp_codebook.dart).
+      var codes = m.codes;
+      try {
+        final locale = PlatformDispatcher.instance.locale;
+        final book = await MecpCodebook.load(
+          MecpCodebook.packFor(
+            locale.languageCode,
+            locale.scriptCode ?? locale.countryCode,
+          ),
+        );
+        codes = [for (final c in m.codes) book.meaning(c) ?? c];
+      } catch (_) {}
+      final rest = [
+        codes.join(', '),
+        if (m.pax != null) '${m.pax} pax',
+        if (m.position != null)
+          '${m.position!.lat.toStringAsFixed(5)}, '
+              '${m.position!.lon.toStringAsFixed(5)}',
+        if (m.freetext.isNotEmpty) m.freetext,
+      ].join(' · ');
+      await _notificationService.showTeamAlert(
+        id: key.hashCode & 0x7fffffff,
+        title: 'MAYDAY · $senderName',
+        body: '$where: $rest',
+      );
+    }());
+    return true;
+  }
+
+  final Map<String, DateTime> _mecpMaydayAt = {};
 
   /// Whether [text] mentions [name], case-insensitively, as either
   /// `@[name]` (the reply/mention prefix the app sends) or a plain `@name`.

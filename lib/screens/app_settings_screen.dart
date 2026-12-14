@@ -2111,6 +2111,16 @@ class _NotificationsSettingsSectionState
               value: settings.notifyOnNewChannelMessage,
               onChanged: settingsService.setNotifyOnNewChannelMessage,
             ),
+            // MeshCore Open TAK: MECP MAYDAY (lib/mecp/).
+            const Divider(height: 1, indent: 16),
+            SwitchListTile(
+              contentPadding: tilePadding,
+              secondary: const Icon(Icons.sos, size: 24),
+              title: Text(l10n.mecp_maydayAlertsTitle),
+              subtitle: Text(l10n.mecp_maydayAlertsSubtitle),
+              value: settings.mecpMaydayAlerts,
+              onChanged: settingsService.setMecpMaydayAlerts,
+            ),
             const Divider(height: 1, indent: 16),
             SwitchListTile(
               contentPadding: tilePadding,
