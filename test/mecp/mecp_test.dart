@@ -8,9 +8,9 @@ import 'package:meshcore_open/mecp/mecp.dart';
 /// https://github.com/mecp-org/MECP, CC0): what each input decodes to, the
 /// freetext left over, and its canonical form.
 void main() {
-  final cases = (jsonDecode(File('test/mecp/tests.json').readAsStringSync())
-          as List)
-      .cast<Map<String, dynamic>>();
+  final cases =
+      (jsonDecode(File('test/mecp/tests.json').readAsStringSync()) as List)
+          .cast<Map<String, dynamic>>();
 
   test('the vectors are there', () => expect(cases, hasLength(143)));
 
@@ -41,17 +41,16 @@ void main() {
   }
 
   test('severity, drill and position', () {
-    final m = MecpMessage.tryParse(
-      'MECP/0/M01 M06 2pax 39.7392,-104.9903',
-    )!;
+    final m = MecpMessage.tryParse('MECP/0/M01 M06 2pax 39.7392,-104.9903')!;
     expect(m.severity, MecpSeverity.mayday);
     expect(m.isDrill, isFalse);
     expect(m.pax, 2);
     expect(m.position!.lat, 39.7392);
     expect(m.position!.lon, -104.9903);
     expect(
-      MecpMessage.tryParse('MECP/0/D01 M01 This is a training exercise')!
-          .isDrill,
+      MecpMessage.tryParse(
+        'MECP/0/D01 M01 This is a training exercise',
+      )!.isDrill,
       isTrue,
     );
     expect(MecpMessage.tryParse('hello MECP/0/M01'), isNull);

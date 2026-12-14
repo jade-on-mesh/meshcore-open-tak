@@ -66,8 +66,7 @@ class MecpMessage {
   /// Every decoded convention value, keyed as in the conformance vectors.
   Map<String, Object> get values => {
     if (appDesignator != null) 'appDesignator': appDesignator!,
-    if (position != null)
-      'gps': {'lat': position!.lat, 'lon': position!.lon},
+    if (position != null) 'gps': {'lat': position!.lat, 'lon': position!.lon},
     if (timestamp != null) 'timestamp': timestamp!,
     if (language != null) 'language': language!,
     if (callsign != null) 'callsign': callsign!,
@@ -219,7 +218,10 @@ _Found? _firstValid(
 }
 
 bool _isDigit(String? c) =>
-    c != null && c.isNotEmpty && c.codeUnitAt(0) >= 0x30 && c.codeUnitAt(0) <= 0x39;
+    c != null &&
+    c.isNotEmpty &&
+    c.codeUnitAt(0) >= 0x30 &&
+    c.codeUnitAt(0) <= 0x39;
 
 String? _at(String s, int i) => i >= 0 && i < s.length ? s[i] : null;
 
@@ -248,35 +250,34 @@ String _asciiUpper(String s) => String.fromCharCodes(
   s.codeUnits.map((c) => c >= 0x61 && c <= 0x7A ? c - 32 : c),
 );
 
-final _paxPat = _Pat('(0*)([1-9][0-9]*) ?[Pp][Aa][Xx]', prefixGroups: 1, groups: 1);
+final _paxPat = _Pat(
+  '(0*)([1-9][0-9]*) ?[Pp][Aa][Xx]',
+  prefixGroups: 1,
+  groups: 1,
+);
 final _gpsPat = _Pat(
   r'([+-]?[0-9]+\.[0-9]+), ?([+-]?[0-9]+\.[0-9]+)',
   groups: 2,
 );
 final _timePat = _Pat('@([01]?[0-9]|2[0-3]):?([0-5][0-9])', groups: 2);
-final _langPat = _Pat(
-  '@([A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*)',
-  groups: 1,
-);
-final _callPat = _Pat(
-  '~([A-Za-z0-9]+(?:/[A-Za-z0-9]+)*)',
-  groups: 1,
-);
+final _langPat = _Pat('@([A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*)', groups: 1);
+final _callPat = _Pat('~([A-Za-z0-9]+(?:/[A-Za-z0-9]+)*)', groups: 1);
 final _refPat = _Pat('#([A-Za-z0-9_-]+)', groups: 1);
 final _appPat = _Pat('^([a-z][a-z0-9-]{0,31})', groups: 1);
 const _eta = '((?:[Ee][Tt][Aa] ?)?)';
 final _durPats = <(String, _Pat)>[
   (
     'hm',
-    _Pat('$_eta([0-9]+) ?[Hh] ?([0-9]+) ?[Mm][Ii][Nn]', prefixGroups: 1, groups: 2),
+    _Pat(
+      '$_eta([0-9]+) ?[Hh] ?([0-9]+) ?[Mm][Ii][Nn]',
+      prefixGroups: 1,
+      groups: 2,
+    ),
   ),
   ('h', _Pat('$_eta([0-9]+) ?[Hh]', prefixGroups: 1, groups: 1)),
   ('min', _Pat('$_eta([0-9]+) ?[Mm][Ii][Nn]', prefixGroups: 1, groups: 1)),
   ('d', _Pat('$_eta([0-9]+) ?[Dd]', prefixGroups: 1, groups: 1)),
-  (
-    'bare',
-    _Pat('^$_eta([0-9]+)([.,][0-9]+)?', prefixGroups: 1, groups: 2),
-  ),
+  ('bare', _Pat('^$_eta([0-9]+)([.,][0-9]+)?', prefixGroups: 1, groups: 2)),
 ];
 
 final RegExp _refEncodeRe = RegExp(r'^[a-z0-9]+(?:-[a-z0-9]+)*$');
@@ -345,7 +346,8 @@ MecpMessage? _decode(String input) {
 
   final time = _firstValid(_timePat, t, claimed, null);
   if (time != null) {
-    timestamp = '${int.parse(time.g[1]!).toString().padLeft(2, '0')}:${time.g[2]}';
+    timestamp =
+        '${int.parse(time.g[1]!).toString().padLeft(2, '0')}:${time.g[2]}';
     claim(time);
   }
 
@@ -355,7 +357,12 @@ MecpMessage? _decode(String input) {
     claim(lang);
   }
 
-  final call = _firstValid(_callPat, t, claimed, (g, _, _) => g[1]!.length <= 12);
+  final call = _firstValid(
+    _callPat,
+    t,
+    claimed,
+    (g, _, _) => g[1]!.length <= 12,
+  );
   if (call != null) {
     callsign = _asciiUpper(call.g[1]!);
     claim(call);
