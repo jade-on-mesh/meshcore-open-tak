@@ -65,21 +65,21 @@ class MecpMessage {
 
   /// Every decoded convention value, keyed as in the conformance vectors.
   Map<String, Object> get values => {
-    if (appDesignator != null) 'appDesignator': appDesignator!,
+    'appDesignator': ?appDesignator,
     if (position != null) 'gps': {'lat': position!.lat, 'lon': position!.lon},
-    if (timestamp != null) 'timestamp': timestamp!,
-    if (language != null) 'language': language!,
-    if (callsign != null) 'callsign': callsign!,
-    if (reference != null) 'reference': reference!,
-    if (pax != null) 'pax': pax!,
-    if (durationMinutes != null) 'duration': durationMinutes!,
+    'timestamp': ?timestamp,
+    'language': ?language,
+    'callsign': ?callsign,
+    'reference': ?reference,
+    'pax': ?pax,
+    'duration': ?durationMinutes,
   };
 
   /// The §6.6 canonical form.
   String get canonical {
     final parts = <String>[
       'MECP/$severityLevel/${([...codes]..sort()).join(' ')}',
-      if (appDesignator != null) appDesignator!,
+      ?appDesignator,
       if (_gpsDigits != null)
         '${_canonicalCoordinate(_gpsDigits.$1)},'
             '${_canonicalCoordinate(_gpsDigits.$2)}',

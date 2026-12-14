@@ -4,7 +4,6 @@
 
 import '../team/tak/cot.dart';
 import '../widgets/mecp_card.dart' show mecpDuration, mecpSeverityColors;
-import 'mecp.dart';
 import 'mecp_codebook.dart';
 import 'mecp_feed.dart';
 
