@@ -52,7 +52,7 @@ Below radio2, **MediaMesh Settings** holds the phone's own photo and voice setti
 - **Autoplay**: **Auto-play voice, auto-show photos**, and under it **Also auto-download in channels** (both on by default; with channel auto-download off, a channel photo or clip only downloads when you tap it, or when it reaches you anyway)
 - **Speed & Routing**: **Send channel photos and voice right away**, **Fast MediaMesh**, **Even faster MediaMesh** and **Adaptive spacing** (see below), and sending photos and voice through chosen repeaters
 - **Voice Quality**: **Mimi voice model** / **Send voice with Mimi**, **AI voice restorer**, **Codec2 quality**
-- **Tools**: a **Temporary radio2** profile and the **Radio console** (with a radio that has radio2), **Diagnostics and tests** (the transfer log, link test and transfer test), and **Data Audio** (also in App Settings)
+- **Tools**: a **Temporary radio2** profile and the **Radio console** (with a radio that has radio2), **Diagnostics and tests** (the transfer log, link test and transfer test), and **Data Audio** with **Play every byte** (also in App Settings)
 
 The same switches are also on the diagnostics sheet, opened from the ⓘ under a photo, voice or video message or from **Voice settings** in the recorder.
 

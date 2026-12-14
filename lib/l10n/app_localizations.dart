@@ -1063,6 +1063,18 @@ abstract class AppLocalizations {
   /// **'Adaptive spacing'**
   String get vox_adaptiveSpacingTitle;
 
+  /// No description provided for @vox_dataAudioEveryByteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Play every byte'**
+  String get vox_dataAudioEveryByteTitle;
+
+  /// No description provided for @vox_dataAudioEveryByteSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hear all of each packet\'s data at the modem\'s own 2400 bps, not just its start. A photo of a few KB plays for 10 to 15 seconds.'**
+  String get vox_dataAudioEveryByteSubtitle;
+
   /// No description provided for @vox_adaptiveSpacingSubtitle.
   ///
   /// In en, this message translates to:
