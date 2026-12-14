@@ -246,7 +246,7 @@ Switch it off for the spacing of the 2026-11-18 field test (a 3-part SuperMax in
 - **More repair packets up front, more asks** (`vox_fountain.dart`). A whole clip's pass ends with about a quarter of its packet count in repair packets rather than a tenth; loss reports still size it when they ask for more. A transfer may ask two more times in a row before giving up, and makes half as many requests again in all. In the analyzer's MediaMeshLab this took clips arriving whole from 45% to 62% for about 18% more radio2 airtime.
 - **Voice pushes that finish themselves.** A channel voice clip's push carries repair packets sized for 25% loss (the most they ever are), whatever listeners reported. Voice clips are a few packets, so that's a handful more, and listeners repeaters away finish from the push instead of asking.
 
-Only this phone's own requests and answers change: listeners and senders with it off, or on older apps and standalones, work with it as before. Wadamesh TAK standalones have the same switch (**Settings → MediaMesh → Fast MediaMesh → Even faster MediaMesh**).
+Only this phone's own requests and answers change: listeners and senders with it off, or on older apps and standalones, work with it as before. Wadamesh TAK standalones have the same switch (**Settings → MediaMesh → Fast MediaMesh → Even Faster MediaMesh (experimental)**).
 
 **Rolling back.** Switch Fast MediaMesh off, on one phone or standalone or on all of them, and transfers work exactly as they did before. That covers the requests, the answers and the spacing. Phones and standalones with it on and off still work together. To take it out of the app altogether, revert the pull request that added it (and its Wadamesh TAK counterpart).
 
