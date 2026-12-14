@@ -539,7 +539,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get vox_dataAudioEveryByteTitle => 'Play every byte';
 
   @override
-  String get vox_dataAudioEveryByteSubtitle => 'Hear all of each packet\'s data at the modem\'s own 2400 bps, not just its start. A photo of a few KB plays for 10 to 15 seconds.';
+  String get vox_dataAudioEveryByteSubtitle =>
+      'Hear all of each packet\'s data at the modem\'s own 2400 bps, not just its start. A photo of a few KB plays for 10 to 15 seconds.';
 
   @override
   String get vox_adaptiveSpacingSubtitle =>

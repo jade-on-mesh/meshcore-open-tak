@@ -707,9 +707,7 @@ class _MediaMeshSettingsScreenState extends State<MediaMeshSettingsScreen> {
                                     left: 72,
                                     right: 16,
                                   ),
-                                  title: Text(
-                                    l10n.vox_dataAudioEveryByteTitle,
-                                  ),
+                                  title: Text(l10n.vox_dataAudioEveryByteTitle),
                                   subtitle: Text(
                                     l10n.vox_dataAudioEveryByteSubtitle,
                                   ),
