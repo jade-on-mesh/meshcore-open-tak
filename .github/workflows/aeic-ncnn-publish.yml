@@ -9,14 +9,22 @@ name: AEIC ncnn models (publish)
 # (asset, size, sha256, the files in it).
 #
 # Called by aeic-ncnn-models.yml after an export, which passes the run to
-# publish from. (v1 was published once from run 38501332975 by a push
-# trigger here; that run's artifacts have expired, and the trigger fired on
-# every new branch with merges, failing, so it is gone.)
+# publish from. To republish an earlier export, run this by hand (Actions >
+# Run workflow) with that run's id, while its artifacts are kept (90 days).
+# (v1 was published from run 38501332975 by a push trigger here; that fired
+# on every new branch with merges and failed once the artifacts expired, so
+# it is gone.)
 
 on:
   workflow_call:
     inputs:
       run_id:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Run id of the aeic-ncnn-models export to publish
         type: string
         required: true
 
