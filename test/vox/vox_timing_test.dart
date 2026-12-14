@@ -409,19 +409,10 @@ void main() {
   test('even faster MediaMesh: shorter waits, more asks, shorter backoff', () {
     const gap = Duration(milliseconds: 800);
     expect(voxStallWait(gap, even: true), const Duration(milliseconds: 2300));
-    expect(
-      voxStallWait(gap, even: true),
-      lessThan(voxStallWait(gap)),
-    );
+    expect(voxStallWait(gap, even: true), lessThan(voxStallWait(gap)));
     // 250 kHz MediaMesh: 2 airtimes + 400 ms a hop, a 1.5 s margin.
     expect(
-      voxAnswerWaitMs(
-        trips: 3,
-        hops: 1,
-        airMs: 157,
-        channel: true,
-        even: true,
-      ),
+      voxAnswerWaitMs(trips: 3, hops: 1, airMs: 157, channel: true, even: true),
       2 * 2 * 714 + 1500 + voxFloodSettleMaxMs(157, 1),
     );
     expect(

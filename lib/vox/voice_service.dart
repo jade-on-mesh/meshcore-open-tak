@@ -1966,11 +1966,7 @@ class VoxVoiceService extends ChangeNotifier {
     }
     final progressed = clip.packets.length > clip.packetsAtLastAttempt;
     final total = clip.envelope.totalPackets;
-    final stallBudget = voxStallBudget(
-      clip.packets.length,
-      total,
-      even: _even,
-    );
+    final stallBudget = voxStallBudget(clip.packets.length, total, even: _even);
     _logEvent(
       'timeout after ${clip.lastMethod?.name}: '
       '${clip.packets.length}/${clip.envelope.totalPackets} packets'

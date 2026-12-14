@@ -580,7 +580,8 @@ class AppLocalizationsPl extends AppLocalizations {
   String get vox_evenFasterMediaMeshTitle => 'Even faster MediaMesh';
 
   @override
-  String get vox_evenFasterMediaMeshSubtitle => 'Asks again sooner for missing pieces, with waits sized for the route, sends more repair packets up front and keeps asking longer before giving up. Voice messages carry enough repair packets that far listeners rarely need to ask. Needs Fast MediaMesh.';
+  String get vox_evenFasterMediaMeshSubtitle =>
+      'Asks again sooner for missing pieces, with waits sized for the route, sends more repair packets up front and keeps asking longer before giving up. Voice messages carry enough repair packets that far listeners rarely need to ask. Needs Fast MediaMesh.';
 
   @override
   String get vox_extraParityTitle => 'Extra parity';
