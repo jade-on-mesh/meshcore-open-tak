@@ -3477,9 +3477,7 @@ class VoxVoiceService extends ChangeNotifier {
         final gap = clip.rxGaps > 0
             ? clip.rxGapMs
             : _burstGap(clip).inMilliseconds;
-        final wait = Duration(
-          milliseconds: voxMarkedStallWaitMs(left, gap),
-        );
+        final wait = Duration(milliseconds: voxMarkedStallWaitMs(left, gap));
         if (left == 0) {
           _logEvent(
             'answer over (marked), ${clip.missing.length} missing; '
