@@ -9292,7 +9292,8 @@ class AppLocalizationsSk extends AppLocalizations {
   String get mecp_maydayAlertsTitle => 'MECP MAYDAY alerts';
 
   @override
-  String get mecp_maydayAlertsSubtitle => 'An MECP MAYDAY in a channel or direct message alerts like a team SOS, even in a channel set to mentions only (not a muted one). Drills don\'t.';
+  String get mecp_maydayAlertsSubtitle =>
+      'An MECP MAYDAY in a channel or direct message alerts like a team SOS, even in a channel set to mentions only (not a muted one). Drills don\'t.';
 
   @override
   String get mcoimg_fitToView => 'Prispôsobiť zobrazeniu';

@@ -24,7 +24,9 @@ class MecpCodebook {
   factory MecpCodebook.fromJson(Map<String, dynamic> j) {
     Map<String, String> strings(Object? m) => {
       for (final e in ((m as Map?) ?? const {}).entries)
-        '${e.key}': e.value is Map ? '${(e.value as Map)['local'] ?? (e.value as Map)['name']}' : '${e.value}',
+        '${e.key}': e.value is Map
+            ? '${(e.value as Map)['local'] ?? (e.value as Map)['name']}'
+            : '${e.value}',
     };
     return MecpCodebook._(
       '${j['language']}',
@@ -47,8 +49,27 @@ class MecpCodebook {
       code.isEmpty ? null : _categories[code.substring(0, 1)];
 
   static const _packs = {
-    'cs', 'de', 'el', 'en', 'es', 'fa', 'fr', 'it', 'ja', 'nl', 'no', 'pl',
-    'pt', 'ru', 'sk', 'sr', 'sv', 'tr', 'uk', 'zh-cn', 'zh-tw',
+    'cs',
+    'de',
+    'el',
+    'en',
+    'es',
+    'fa',
+    'fr',
+    'it',
+    'ja',
+    'nl',
+    'no',
+    'pl',
+    'pt',
+    'ru',
+    'sk',
+    'sr',
+    'sv',
+    'tr',
+    'uk',
+    'zh-cn',
+    'zh-tw',
   };
 
   /// The pack for an app locale ("de", "pt_PT", "zh"), English if there is
@@ -75,8 +96,10 @@ class MecpCodebook {
     if (have != null) return Future.value(have);
     return _loading[pack] ??= rootBundle
         .loadString('assets/mecp/$pack.json')
-        .then((s) => _loaded[pack] = MecpCodebook.fromJson(
-              jsonDecode(s) as Map<String, dynamic>,
-            ));
+        .then(
+          (s) => _loaded[pack] = MecpCodebook.fromJson(
+            jsonDecode(s) as Map<String, dynamic>,
+          ),
+        );
   }
 }

@@ -153,7 +153,10 @@ class MecpCard extends StatelessWidget {
         if (m.timestamp != null)
           row(Icons.schedule, l10n.mecp_senderTime(m.timestamp!)),
         if (m.durationMinutes != null)
-          row(Icons.timer_outlined, l10n.mecp_eta(mecpDuration(m.durationMinutes!))),
+          row(
+            Icons.timer_outlined,
+            l10n.mecp_eta(mecpDuration(m.durationMinutes!)),
+          ),
         if (m.callsign != null)
           row(Icons.badge_outlined, l10n.mecp_from(m.callsign!)),
         if (m.reference != null) row(Icons.tag, m.reference!),
