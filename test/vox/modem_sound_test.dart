@@ -28,6 +28,15 @@ void main() {
       expect(VoxModemSound.burst(Uint8List(0)), isEmpty);
     });
 
+    test('every byte: the whole packet at 300 bytes a second', () {
+      // 400 bytes = 800 symbols at 600 baud = 1.333 s.
+      final all = VoxModemSound.burst(Uint8List(400), everyByte: true);
+      expect(_len(all).inMilliseconds, inInclusiveRange(1325, 1340));
+      // The start is the same as the short burst's.
+      final short = VoxModemSound.burst(Uint8List(400));
+      expect(all.sublist(0, 1000), short.sublist(0, 1000));
+    });
+
     test('scrambled: even all-zero data sounds like data', () {
       // Unscrambled, zeros would be one repeated symbol: a steady tone with
       // its energy in a single narrow band. Scrambled, the level moves around.
@@ -120,6 +129,25 @@ void main() {
       // Only enough to pass the 1 s backlog was kept: 3 x 0.45 s.
       expect(played, hasLength(2));
       expect(played.last.inMilliseconds, 3 * 450);
+    });
+
+    test('every byte: whole packets, and a longer backlog', () {
+      final played = <Duration>[];
+      final p = VoxModemPlayer(
+        play: (w) async => played.add(wavLen(w)),
+        maxBacklog: const Duration(seconds: 1),
+        everyByteBacklog: const Duration(seconds: 5),
+        after: clock,
+      )..everyByte = true;
+      final pkt = Uint8List(200); // 0.667 s each
+      p.onVideoPacket('a', pkt);
+      for (var i = 0; i < 20; i++) {
+        p.onVideoPacket('a', pkt);
+      }
+      endSound();
+      // Kept until past the 5 s backlog: 8 x 0.667 s.
+      expect(played, hasLength(2));
+      expect(played.last.inMilliseconds, inInclusiveRange(5300, 5350));
     });
 
     test('clear() drops what is waiting', () {

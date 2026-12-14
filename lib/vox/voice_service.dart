@@ -606,6 +606,7 @@ class VoxVoiceService extends ChangeNotifier {
         ..addAll(prefs.getStringList(_kOwnMimi) ?? const []);
       _pushChannelClips = prefs.getBool(_kPushChannel) ?? true;
       _dataAudio = prefs.getBool(_kDataAudio) ?? false;
+      _dataAudioEveryByte = prefs.getBool(_kDataAudioEveryByte) ?? false;
       _fastMediaMesh = prefs.getBool(_kFastMediaMesh) ?? true;
       _evenFasterMediaMesh = prefs.getBool(_kEvenFasterMediaMesh) ?? false;
       _adaptiveSpacing = prefs.getBool(_kAdaptiveSpacing) ?? true;
@@ -2541,6 +2542,13 @@ class VoxVoiceService extends ChangeNotifier {
   /// burst of the packets' own data as each one arrives. Off by default.
   bool get dataAudio => _dataAudio;
 
+  static const _kDataAudioEveryByte = 'vox_data_audio_every_byte';
+  bool _dataAudioEveryByte = false;
+
+  /// Data Audio plays every byte of each packet, at the modem's own 2400 bps,
+  /// not only the first 0.45 s of it. Off by default.
+  bool get dataAudioEveryByte => _dataAudioEveryByte;
+
   static const _kFastMediaMesh = 'vox_fast_mediamesh';
   bool _fastMediaMesh = true;
 
@@ -2681,6 +2689,16 @@ class VoxVoiceService extends ChangeNotifier {
     } catch (_) {}
   }
 
+  Future<void> setDataAudioEveryByte(bool v) async {
+    _dataAudioEveryByte = v;
+    _modem?.everyByte = v;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kDataAudioEveryByte, v);
+    } catch (_) {}
+  }
+
   AudioPlayer? _modemPlayer;
   VoxModemPlayer? _modem;
 
@@ -2704,7 +2722,9 @@ class VoxVoiceService extends ChangeNotifier {
         }
       },
     );
-    m.onVideoPacket(sid, data);
+    m
+      ..everyByte = _dataAudioEveryByte
+      ..onVideoPacket(sid, data);
   }
 
   bool _pushChannelClips = true;

@@ -714,6 +714,23 @@ class AppSettingsScreen extends StatelessWidget {
               onChanged: voice.setDataAudio,
             ),
           ),
+          ListenableBuilder(
+            listenable: voice,
+            builder: (context, _) => voice.dataAudio
+                ? SwitchListTile(
+                    contentPadding: const EdgeInsets.only(
+                      left: 56,
+                      right: 16,
+                      top: 4,
+                      bottom: 4,
+                    ),
+                    title: Text(context.l10n.vox_dataAudioEveryByteTitle),
+                    subtitle: Text(context.l10n.vox_dataAudioEveryByteSubtitle),
+                    value: voice.dataAudioEveryByte,
+                    onChanged: voice.setDataAudioEveryByte,
+                  )
+                : const SizedBox.shrink(),
+          ),
         ],
       ],
     );

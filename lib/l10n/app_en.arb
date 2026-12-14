@@ -210,6 +210,8 @@
   "voxPhoto_saveFailed": "Couldn't save the photo",
   "voxPhoto_enhancedNote": "AI-enhanced from a mesh photo: details may be invented.",
   "vox_adaptiveSpacingTitle": "Adaptive spacing",
+  "vox_dataAudioEveryByteTitle": "Play every byte",
+  "vox_dataAudioEveryByteSubtitle": "Hear all of each packet's data at the modem's own 2400 bps, not just its start. A photo of a few KB plays for 10 to 15 seconds.",
   "vox_adaptiveSpacingSubtitle": "Packets learn to go closer together while the farthest listeners lose almost none, and back off as soon as they lose more. Needs Fast MediaMesh. Switch off for the spacing as it was.",
   "vox_dataAudioMediaSubtitle": "Hear incoming photos and videos as a 2400 bps modem: it connects when one starts coming in, then you hear each packet's data as it arrives.",
   "vox_dataAudioTitle": "Data Audio",

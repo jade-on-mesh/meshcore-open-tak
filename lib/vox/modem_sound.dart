@@ -40,10 +40,13 @@ class VoxModemSound {
     return _finish(out);
   }
 
-  /// One packet's data: [bytes] on the 2400 Hz carrier (at most [maxBurst]),
+  /// One packet's data: [bytes] on the 2400 Hz carrier (at most [maxBurst],
+  /// or every byte with [everyByte]: 300 bytes a second, as the modem ran),
   /// the other side's idle carrier under it.
-  static Int16List burst(Uint8List bytes) {
-    final maxSymbols = maxBurst.inMilliseconds * baud ~/ 1000;
+  static Int16List burst(Uint8List bytes, {bool everyByte = false}) {
+    final maxSymbols = everyByte
+        ? bytes.length * 2
+        : maxBurst.inMilliseconds * baud ~/ 1000;
     final symbols = _dataSymbols(bytes, maxSymbols);
     if (symbols.isEmpty) return Int16List(0);
     final data = <double>[];
@@ -196,12 +199,21 @@ class VoxModemPlayer {
   final Future<void> Function(Uint8List wav) play;
   final Duration maxBacklog;
 
+  /// With [everyByte], how far behind the radio the sound may fall before a
+  /// burst is dropped: a real modem's 300 bytes a second is often slower
+  /// than the packets come in close range.
+  final Duration everyByteBacklog;
+
+  /// Play all of each packet's data, not just its start.
+  bool everyByte = false;
+
   /// Runs a callback after a while (a Timer; tests pass their own clock).
   final Timer Function(Duration, void Function()) after;
 
   VoxModemPlayer({
     required this.play,
     this.maxBacklog = const Duration(seconds: 2),
+    this.everyByteBacklog = const Duration(seconds: 30),
     this.after = Timer.new,
   });
 
@@ -220,7 +232,7 @@ class VoxModemPlayer {
       if (_greeted.length > 32) _greeted.remove(_greeted.first);
       _enqueue(VoxModemSound.handshake(), always: true);
     }
-    _enqueue(VoxModemSound.burst(data));
+    _enqueue(VoxModemSound.burst(data, everyByte: everyByte));
     _pump();
   }
 
@@ -228,7 +240,9 @@ class VoxModemPlayer {
   /// count as backlog (else the burst after it was always dropped).
   void _enqueue(Int16List s, {bool always = false}) {
     if (s.isEmpty) return;
-    if (!always && _queued > maxBacklog) return;
+    if (!always && _queued > (everyByte ? everyByteBacklog : maxBacklog)) {
+      return;
+    }
     _queue.add(s);
     if (!always) _queued += VoxModemSound.durationOf(s);
   }

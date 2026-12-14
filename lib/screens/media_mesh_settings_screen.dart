@@ -699,6 +699,23 @@ class _MediaMeshSettingsScreenState extends State<MediaMeshSettingsScreen> {
                             onChanged: voice.setDataAudio,
                           ),
                         ),
+                        ListenableBuilder(
+                          listenable: voice,
+                          builder: (context, _) => voice.dataAudio
+                              ? SwitchListTile(
+                                  contentPadding: const EdgeInsets.only(
+                                    left: 72,
+                                    right: 16,
+                                  ),
+                                  title: Text(l10n.vox_dataAudioEveryByteTitle),
+                                  subtitle: Text(
+                                    l10n.vox_dataAudioEveryByteSubtitle,
+                                  ),
+                                  value: voice.dataAudioEveryByte,
+                                  onChanged: voice.setDataAudioEveryByte,
+                                )
+                              : const SizedBox.shrink(),
+                        ),
                       ],
                     ),
                   ),
