@@ -9288,7 +9288,8 @@ class AppLocalizationsIt extends AppLocalizations {
   String get mecp_fullScreenTitle => 'Cover the screen';
 
   @override
-  String get mecp_fullScreenSubtitle => 'A MAYDAY also sounds the full-screen alarm, as a team SOS does.';
+  String get mecp_fullScreenSubtitle =>
+      'A MAYDAY also sounds the full-screen alarm, as a team SOS does.';
 
   @override
   String mecp_moreMaydays(int count) {
@@ -9302,7 +9303,8 @@ class AppLocalizationsIt extends AppLocalizations {
   String get mecp_sosChannelOff => 'Off';
 
   @override
-  String get mecp_sosChannelHelp => 'Your SOS also goes out as an MECP MAYDAY with your position and callsign, readable in any MECP app. Cancelling it sends the all-clear. Pick a public or regional channel people near you read.';
+  String get mecp_sosChannelHelp =>
+      'Your SOS also goes out as an MECP MAYDAY with your position and callsign, readable in any MECP app. Cancelling it sends the all-clear. Pick a public or regional channel people near you read.';
 
   @override
   String mecp_app(String name) {

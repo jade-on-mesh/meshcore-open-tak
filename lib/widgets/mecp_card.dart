@@ -213,10 +213,7 @@ Future<void> showMecpSheet(BuildContext context, MecpEvent e) =>
                   e.where == e.sender ? e.sender : '${e.sender} · ${e.where}',
                   style: Theme.of(ctx).textTheme.titleMedium,
                 ),
-                Text(
-                  time,
-                  style: TextStyle(color: scheme.onSurfaceVariant),
-                ),
+                Text(time, style: TextStyle(color: scheme.onSurfaceVariant)),
                 const SizedBox(height: 12),
                 MecpCard(
                   message: e.message,

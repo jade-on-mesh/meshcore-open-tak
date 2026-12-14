@@ -703,8 +703,7 @@ class AppSettings {
       notifyOnNewChannelMessage:
           json['notify_on_new_channel_message'] as bool? ?? true,
       mecpMaydayAlerts: json['mecp_mayday_alerts'] as bool? ?? true,
-      mecpMaydayFullScreen:
-          json['mecp_mayday_full_screen'] as bool? ?? false,
+      mecpMaydayFullScreen: json['mecp_mayday_full_screen'] as bool? ?? false,
       notifyOnNewAdvert: json['notify_on_new_advert'] as bool? ?? true,
       notifyAdvertAlerts: json['notify_advert_alerts'] as bool? ?? false,
       autoSendZeroHopAdvertOnGpsUpdate:

@@ -56,12 +56,16 @@ class MecpFeed extends ChangeNotifier {
   /// Messages from the last [keep], oldest first.
   List<MecpEvent> get recent {
     final since = DateTime.now().subtract(keep);
-    return [for (final e in _events) if (e.at.isAfter(since)) e];
+    return [
+      for (final e in _events)
+        if (e.at.isAfter(since)) e,
+    ];
   }
 
   /// Recent messages with a position (map pins).
   List<MecpEvent> get mapped => [
-    for (final e in recent) if (e.position != null) e,
+    for (final e in recent)
+      if (e.position != null) e,
   ];
 
   /// MAYDAYs that alerted and haven't been dismissed, newest first.

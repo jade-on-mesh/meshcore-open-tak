@@ -13,7 +13,8 @@ import 'mecp_feed.dart';
 /// ([book] null), the codes stay as codes.
 String mecpPlainText(MecpEvent e, MecpCodebook? book) {
   final m = e.message;
-  final sev = book?.severityName(m.severityLevel) ??
+  final sev =
+      book?.severityName(m.severityLevel) ??
       const ['MAYDAY', 'URGENT', 'SAFETY', 'ROUTINE'][m.severityLevel];
   final pos = m.position;
   return [
@@ -46,15 +47,12 @@ String mecpMarkerUid(MecpEvent e) => 'VOX-MECP-${_id(e.key)}';
 
 /// CoT events for [e]: its marker (with a position) and, with [geoChat],
 /// a GeoChat line from its sender.
-List<String> mecpCot(
-  MecpEvent e, {
-  MecpCodebook? book,
-  bool geoChat = true,
-}) {
+List<String> mecpCot(MecpEvent e, {MecpCodebook? book, bool geoChat = true}) {
   final text = mecpPlainText(e, book);
   final pos = e.position;
   final (color, _) = mecpSeverityColors(e.message.severity);
-  final sev = book?.severityName(e.message.severityLevel) ??
+  final sev =
+      book?.severityName(e.message.severityLevel) ??
       const ['MAYDAY', 'URGENT', 'SAFETY', 'ROUTINE'][e.message.severityLevel];
   return [
     if (pos != null)
