@@ -258,6 +258,12 @@ class _IncomingClip {
   int rxGapMs = 0;
   int rxGaps = 0;
 
+  /// Packets the latest request asked for, and when its answer's first
+  /// packet or repair packet came (Even faster MediaMesh: not asked again
+  /// while the rest of it could still be coming, voxAnswerLeftMs).
+  int askedCount = 0;
+  DateTime? firstAnswerAt;
+
   void noteArrival(DateTime now) {
     final last = rxLast;
     if (last != null) {
@@ -1479,7 +1485,7 @@ class VoxVoiceService extends ChangeNotifier {
   /// stopped, and at least 8 s.
   Duration _remoteQuiet(_IncomingClip clip) {
     final gap = clip.relayed ? _packetGap(flood: true) : _zeroHopGap();
-    final w = voxStallWait(gap, even: _even);
+    final w = voxStallWait(gap);
     return w < const Duration(seconds: 8) ? const Duration(seconds: 8) : w;
   }
 
@@ -1659,6 +1665,7 @@ class VoxVoiceService extends ChangeNotifier {
     clip.rxLast = null; // the next packet starts a new burst
     clip.askedAt = DateTime.now();
     clip.answeredSinceAsk = false;
+    clip.firstAnswerAt = null;
     clip.busyHoldLogged = false;
     final heard = _lastHeard(clip.envelope.sessionId);
     clip.airBusyAtAsk =
@@ -1690,11 +1697,27 @@ class VoxVoiceService extends ChangeNotifier {
         clip.attempts > 1 &&
         clip.envelope.totalPackets > 0;
     List<int>? want = clip.packets.isEmpty ? null : clip.missing;
+    // Even faster MediaMesh: repair packets here already stand in for as
+    // many missing packets, so ask only for the rest (and one spare).
+    final held = clip.fountain.length;
+    if (_even && _fountainOn && want != null && held > 0) {
+      final n = voxRepairAwareAsk(missing: want.length, held: held);
+      if (n < want.length) {
+        _logEvent(
+          '$held repair packets here: asking for $n of the '
+          '${want.length} missing',
+          clip.envelope.sessionId,
+        );
+        want = want.sublist(0, n);
+        clip.expectedLast = want.last;
+      }
+    }
     if (listAll) {
       want = List.generate(clip.envelope.totalPackets, (i) => i);
       clip.expectedLast =
           min(clip.envelope.totalPackets, voxSaltedFetchIndices) - 1;
     }
+    clip.askedCount = want?.length ?? clip.envelope.totalPackets;
     final req = VoxVoiceFetchRequest(
       sessionId: clip.envelope.sessionId,
       requesterKey6: voxKey6Hex(self),
@@ -1769,7 +1792,7 @@ class VoxVoiceService extends ChangeNotifier {
         case _Method.zeroHop:
           _logEvent(
             'attempt ${clip.attempts}: zero-hop request to radios in range '
-            '(packets came 0 hops) for ${_indexList(clip.missing)}',
+            '(packets came 0 hops) for ${want == null ? 'all' : _indexList(want)}',
             clip.envelope.sessionId,
           );
           final zr = VoxVoiceFetchRequest(
@@ -1789,7 +1812,7 @@ class VoxVoiceService extends ChangeNotifier {
         case _Method.channel:
           _logEvent(
             'attempt ${clip.attempts}: request on channel ${clip.channelIndex} '
-            'for ${clip.packets.isEmpty ? 'all' : _indexList(clip.missing)}',
+            'for ${want == null ? 'all' : _indexList(want)}',
             clip.envelope.sessionId,
           );
           final ok = await _connector.sendChannelDataBlobs(
@@ -1861,7 +1884,7 @@ class VoxVoiceService extends ChangeNotifier {
     // Once packets flow, the stream is live: silence for a few packet gaps
     // means its tail was lost, not that the request is still on its way.
     if (clip.status == VoxClipStatus.receiving) {
-      return voxStallWait(perPacket, even: _even);
+      return voxStallWait(perPacket);
     }
     // Asked while the clip was still on the air: a holder answers only once
     // it has gone quiet, which can take up to voxHolderAirWaitMaxMs.
@@ -1884,7 +1907,7 @@ class VoxVoiceService extends ChangeNotifier {
     final gap = clip.relayed ? _packetGap(flood: true) : _zeroHopGap();
     // Everyone in range hears the same push stop: spread their requests.
     final jitter = Duration(milliseconds: _rng.nextInt(1500));
-    clip.watchdog = Timer(voxStallWait(gap, even: _even) + jitter, () {
+    clip.watchdog = Timer(voxStallWait(gap) + jitter, () {
       if (clip.isComplete || clip.status != VoxClipStatus.remote) return;
       if (!_connector.isConnected) return;
       if (!voxShouldFinishPassive(
@@ -1960,6 +1983,28 @@ class VoxVoiceService extends ChangeNotifier {
         clip.watchdog?.cancel();
         clip.watchdog = Timer(
           Duration(milliseconds: hold),
+          () => _onWatchdog(clip),
+        );
+        return;
+      }
+    }
+    // Even faster MediaMesh: the answer has started and the rest of it could
+    // still be on its way: wait for it rather than ask again over it.
+    final first = clip.firstAnswerAt;
+    if (_even && first != null) {
+      // The holder's spacing, not the gaps here: on a lossy route those
+      // are several of its packets apart.
+      final left = voxAnswerLeftMs(
+        asked: clip.askedCount,
+        gapMs: clip.lastMethod == _Method.channel
+            ? voxFloodSlowGapMs(_packetAir().inMilliseconds)
+            : _packetGap(flood: false, hops: _clipHops(clip)).inMilliseconds,
+        sinceFirstMs: DateTime.now().difference(first).inMilliseconds,
+      );
+      if (left > 0) {
+        clip.watchdog?.cancel();
+        clip.watchdog = Timer(
+          Duration(milliseconds: left),
           () => _onWatchdog(clip),
         );
         return;
@@ -3397,6 +3442,7 @@ class VoxVoiceService extends ChangeNotifier {
       final asked = clip.askedAt;
       if (!clip.answeredSinceAsk && asked != null) {
         clip.answeredSinceAsk = true;
+        clip.firstAnswerAt = DateTime.now();
         _logEvent(
           'first packet ${_secs(DateTime.now().difference(asked))} after asking',
           clip.envelope.sessionId,
@@ -3432,7 +3478,7 @@ class VoxVoiceService extends ChangeNotifier {
             ? clip.rxGapMs
             : _burstGap(clip).inMilliseconds;
         final wait = Duration(
-          milliseconds: voxMarkedStallWaitMs(left, gap, even: _even),
+          milliseconds: voxMarkedStallWaitMs(left, gap),
         );
         if (left == 0) {
           _logEvent(
@@ -3638,6 +3684,7 @@ class VoxVoiceService extends ChangeNotifier {
       clip.noteArrival(DateTime.now());
       if (!clip.answeredSinceAsk && clip.askedAt != null) {
         clip.answeredSinceAsk = true;
+        clip.firstAnswerAt = DateTime.now();
         _logEvent(
           'first repair packet ${_secs(DateTime.now().difference(clip.askedAt!))} after asking',
           clip.envelope.sessionId,

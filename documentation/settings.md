@@ -103,7 +103,7 @@ Open TAK's photos and voice only send when the radio puts them on radio2 alone.
 
 **Save radio2** (beside Find MediaMesh) saves these to the radio; leaving with unsaved changes asks first.
 
-The other headings hold the phone's own settings: **Mapping** (coverage mapping and sharing), **Autoplay** (auto-play and **Also auto-download in channels**), **Speed & Routing** (sending right away, Fast MediaMesh, Even faster MediaMesh, Adaptive spacing, repeater routing), **Voice Quality** (the Mimi and voice-restorer models, Codec2 quality) and **Tools** (temporary radio2, radio console, diagnostics, Data Audio). These apply as you tap them and work with no radio connected; see [Photos and voice on this phone](media-mesh.md#photos-and-voice-on-this-phone).
+The other headings hold the phone's own settings: **Mapping** (coverage mapping and sharing), **Autoplay** (auto-play and **Also auto-download in channels**), **Speed & Routing** (sending right away, Fast MediaMesh, Even Faster MediaMesh (experimental), Adaptive spacing, repeater routing), **Voice Quality** (the Mimi and voice-restorer models, Codec2 quality) and **Tools** (temporary radio2, radio console, diagnostics, Data Audio). These apply as you tap them and work with no radio connected; see [Photos and voice on this phone](media-mesh.md#photos-and-voice-on-this-phone).
 
 Needs radio firmware with MediaMesh (Wadamesh, or MeshCore with `radio2` and `tx.media`). See [MediaMesh](media-mesh.md).
 

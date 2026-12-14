@@ -39,12 +39,8 @@ Duration voxGapRequestDelay({
 /// again too soon on lossy links and had packets sent twice. Mirrored in
 /// Wadamesh (VoxFetch::stallWait).
 ///
-/// Even faster MediaMesh ([even]): two gaps and 0.7 s. More of each clip's
-/// repair packets go out up front, so a packet asked for twice is rarer, and
-/// most of a photo's time was spent waiting to ask again.
-Duration voxStallWait(Duration packetGap, {bool even = false}) => even
-    ? packetGap * 2 + const Duration(milliseconds: 700)
-    : packetGap * 3 + const Duration(milliseconds: 1000);
+Duration voxStallWait(Duration packetGap) =>
+    packetGap * 3 + const Duration(milliseconds: 1000);
 
 /// After a marked packet (0x58) saying [left] more of the answer are to come,
 /// [gapMs] apart: how long before asking for what's missing. None left: the
@@ -62,10 +58,40 @@ int voxMarkedWaitMs(int left, int gapMs) =>
 /// sender stopped part-way is asked for again in seconds rather than after
 /// every gap it said was still to come (a Max clip whose burst stopped with
 /// ~100 marked as left waited 3 min 36 s).
-int voxMarkedStallWaitMs(int left, int gapMs, {bool even = false}) => min(
+int voxMarkedStallWaitMs(int left, int gapMs) => min(
   voxMarkedWaitMs(left, gapMs),
-  voxStallWait(Duration(milliseconds: gapMs), even: even).inMilliseconds,
+  voxStallWait(Duration(milliseconds: gapMs)).inMilliseconds,
 );
+
+/// Even faster MediaMesh: how much longer an answer that has started
+/// arriving could still be coming, so a request isn't asked again while
+/// it's on the air: [asked] packets [gapMs] apart from the first one heard
+/// [sinceFirstMs] ago, and a second over. 0 when it could be over. On a
+/// lossy route (5-6 hops from Alley Cat, Dec 2026) a stall cut the first
+/// answer off at 3 of 17 packets after 14.6 s, while the holder still had
+/// 30 s of it to send; the next request then waited out a 50 s busy hold.
+int voxAnswerLeftMs({
+  required int asked,
+  required int gapMs,
+  required int sinceFirstMs,
+}) {
+  if (asked <= 1 || gapMs <= 0) return 0;
+  final left = (asked - 1) * gapMs + 1000 - sinceFirstMs;
+  return left > 0 ? left : 0;
+}
+
+/// Even faster MediaMesh: how many of [missing] packets to ask for when
+/// [held] repair packets are here already (they stand in for as many
+/// missing packets, vox_fountain.dart), with one spare in case one of them
+/// won't help. A holder sizes its answer to the list, so asking for all of
+/// them sent 4-5x the repair packets needed (two logs, Dec 2026: 11 asked
+/// for with 9 held, 2 needed).
+int voxRepairAwareAsk({required int missing, required int held}) {
+  if (missing <= 0) return 0;
+  if (held <= 0) return missing;
+  final n = missing - held + 1;
+  return n < 1 ? 1 : (n > missing ? missing : n);
+}
 
 /// Packets in a row a burst or serve carries on through when the radio is
 /// slow to confirm them. A busy MediaMesh holds a packet until the channel

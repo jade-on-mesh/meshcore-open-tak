@@ -218,7 +218,7 @@
   "vox_sendQueueTitle": "Send queue",
   "vox_sendQueueSubtitle": "Photos, video and voice go out one at a time, voice first, and each packet waits for MediaMesh to go quiet. Switch off if transfers seem slower than they should.",
   "vox_errorCorrectionTitle": "Error correction",
-  "vox_evenFasterMediaMeshTitle": "Even faster MediaMesh",
+  "vox_evenFasterMediaMeshTitle": "Even Faster MediaMesh (experimental)",
   "vox_evenFasterMediaMeshSubtitle": "Asks again sooner for missing pieces, with waits sized for the route, sends more repair packets up front and keeps asking longer before giving up. Voice messages carry enough repair packets that far listeners rarely need to ask. Needs Fast MediaMesh.",
   "vox_extraParityTitle": "Extra parity",
   "vox_extraParitySubtitle": "Channel posts end with enough repair packets for the loss listeners report, and photos and voice sent over a long direct route get more parity, so fewer listeners have to ask again. Uses a little more airtime. Needs Error correction.",

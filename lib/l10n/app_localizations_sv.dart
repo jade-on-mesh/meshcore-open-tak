@@ -576,7 +576,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get vox_errorCorrectionTitle => 'Error correction';
 
   @override
-  String get vox_evenFasterMediaMeshTitle => 'Even faster MediaMesh';
+  String get vox_evenFasterMediaMeshTitle => 'Even Faster MediaMesh (experimental)';
 
   @override
   String get vox_evenFasterMediaMeshSubtitle =>

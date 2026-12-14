@@ -1114,7 +1114,7 @@ abstract class AppLocalizations {
   /// No description provided for @vox_evenFasterMediaMeshTitle.
   ///
   /// In en, this message translates to:
-  /// **'Even faster MediaMesh'**
+  /// **'Even Faster MediaMesh (experimental)'**
   String get vox_evenFasterMediaMeshTitle;
 
   /// No description provided for @vox_evenFasterMediaMeshSubtitle.

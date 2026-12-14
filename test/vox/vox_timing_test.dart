@@ -407,9 +407,6 @@ void main() {
   });
 
   test('even faster MediaMesh: shorter waits, more asks, shorter backoff', () {
-    const gap = Duration(milliseconds: 800);
-    expect(voxStallWait(gap, even: true), const Duration(milliseconds: 2300));
-    expect(voxStallWait(gap, even: true), lessThan(voxStallWait(gap)));
     // 250 kHz MediaMesh: 2 airtimes + 400 ms a hop, a 1.5 s margin.
     expect(
       voxAnswerWaitMs(trips: 3, hops: 1, airMs: 157, channel: true, even: true),
@@ -444,12 +441,19 @@ void main() {
     expect(voxStallBackoff(w, 4, even: true), const Duration(seconds: 20));
     expect(voxStallBackoff(w, 5, even: true), const Duration(seconds: 25));
     expect(voxStallBackoff(w, 9, even: true), voxStallBackoffEvenCap);
+    // A started answer isn't asked over: the first request from Alley Cat
+    // (Dec 13 log) asked for 17 packets ~2.3 s apart, first one at 4.3 s.
     expect(
-      voxMarkedStallWaitMs(100, 2100, even: true),
-      voxStallWait(
-        const Duration(milliseconds: 2100),
-        even: true,
-      ).inMilliseconds,
+      voxAnswerLeftMs(asked: 17, gapMs: 2297, sinceFirstMs: 10300),
+      16 * 2297 + 1000 - 10300,
     );
+    expect(voxAnswerLeftMs(asked: 17, gapMs: 2297, sinceFirstMs: 40000), 0);
+    expect(voxAnswerLeftMs(asked: 1, gapMs: 2297, sinceFirstMs: 0), 0);
+    // Repair packets held stand in for missing ones (Dec 13 logs).
+    expect(voxRepairAwareAsk(missing: 11, held: 9), 3);
+    expect(voxRepairAwareAsk(missing: 11, held: 0), 11);
+    expect(voxRepairAwareAsk(missing: 9, held: 12), 1);
+    expect(voxRepairAwareAsk(missing: 0, held: 3), 0);
+    expect(voxRepairAwareAsk(missing: 4, held: 1), 4);
   });
 }
