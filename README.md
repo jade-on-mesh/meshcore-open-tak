@@ -50,7 +50,7 @@ If there's no direct route, VOX sets one up with a silent DM. In channels, where
 
 ### Licensing
 
-VOX is MIT, like MeshCore Open. Codec2 (`third_party/codec2`, LGPL-2.1) is built as a separate shared library on Android. The VE3 implementation was written from MeshCore SAR's published protocol documentation; no MeshCore SAR code is included.
+VOX is MIT, like MeshCore Open. Codec2 (`third_party/codec2`, LGPL-2.1) is built as a separate shared library on Android. The VE3 implementation was written from MeshCore SAR's published protocol documentation; no MeshCore SAR code is included. The MECP language packs in `assets/mecp/` are from [mecp-org/MECP](https://github.com/mecp-org/MECP), CC BY 4.0 (the protocol itself is CC0).
 
 ### Keeping up with upstream
 

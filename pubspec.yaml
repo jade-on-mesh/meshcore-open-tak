@@ -170,6 +170,7 @@ flutter:
     - assets/icons/
     - assets/fonts/
     - assets/vox/
+    - assets/mecp/
     - assets/themes/halloween/
     - assets/themes/thanksgiving/
     - assets/themes/christmas/

@@ -31,6 +31,8 @@ import '../helpers/contact_share_message.dart';
 import '../helpers/marker_message.dart';
 import '../helpers/mention_autocomplete.dart';
 import '../helpers/message_search.dart';
+import '../mecp/mecp.dart';
+import '../widgets/mecp_card.dart';
 import '../widgets/chat_chrome.dart';
 import '../widgets/chat_meta_below.dart';
 import '../widgets/chat_search_results.dart';
@@ -2264,7 +2266,19 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
     final bodyFontSize = discord ? discordBodySize : 14.0;
     final readOnly = isRadioReadOnly(context.read<MeshCoreConnector>());
 
+    // An MECP emergency or status line: shown decoded (lib/mecp/).
+    final mecp = MecpMessage.looksLike(message.text)
+        ? MecpMessage.tryParse(message.text)
+        : null;
+
     Widget buildTextContent() {
+      if (mecp != null) {
+        return MecpCard(
+          message: mecp,
+          textColor: textColor,
+          fontSize: bodyFontSize * textScale,
+        );
+      }
       return Row(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,

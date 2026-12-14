@@ -9222,6 +9222,46 @@ class AppLocalizationsNl extends AppLocalizations {
   String get mcoimg_zoomOut => 'Uitzoomen';
 
   @override
+  String get mecp_drill => 'DRILL';
+
+  @override
+  String mecp_people(int count) {
+    return 'People: $count';
+  }
+
+  @override
+  String mecp_senderTime(String time) {
+    return '$time (sender\'s local time)';
+  }
+
+  @override
+  String mecp_eta(String duration) {
+    return 'ETA $duration';
+  }
+
+  @override
+  String mecp_from(String callsign) {
+    return 'From $callsign';
+  }
+
+  @override
+  String mecp_app(String name) {
+    return 'App: $name';
+  }
+
+  @override
+  String mecp_language(String code) {
+    return 'Language: $code';
+  }
+
+  @override
+  String get mecp_maydayAlertsTitle => 'MECP MAYDAY alerts';
+
+  @override
+  String get mecp_maydayAlertsSubtitle =>
+      'An MECP MAYDAY in a channel or direct message alerts like a team SOS, even in a channel set to mentions only (not a muted one). Drills don\'t.';
+
+  @override
   String get mcoimg_fitToView => 'Passend maken';
 
   @override

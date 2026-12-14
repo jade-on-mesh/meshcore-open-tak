@@ -1,0 +1,202 @@
+{
+  "language": "sk",
+  "language_name": "Slovenčina",
+  "language_name_en": "Slovak",
+  "language_name_latin": "Slovenčina",
+  "flag_emoji": "🇸🇰",
+  "text_direction": "ltr",
+  "severities": {
+    "0": {
+      "local": "MAYDAY",
+      "label": "MAYDAY / Ohrozenie života"
+    },
+    "1": {
+      "local": "URGENT",
+      "label": "URGENT / Časovo kritické"
+    },
+    "2": {
+      "local": "BEZPEČNOSŤ",
+      "label": "SAFETY / Dôležité"
+    },
+    "3": {
+      "local": "BEŽNÉ",
+      "label": "ROUTINE / Bežné"
+    }
+  },
+  "categories": {
+    "M": {
+      "name": "Zdravotné",
+      "icon": "medical"
+    },
+    "T": {
+      "name": "Terén / Infraštruktúra",
+      "icon": "terrain"
+    },
+    "W": {
+      "name": "Počasie / Prostredie",
+      "icon": "weather"
+    },
+    "S": {
+      "name": "Zásoby",
+      "icon": "supplies"
+    },
+    "P": {
+      "name": "Pozícia / Pohyb",
+      "icon": "position"
+    },
+    "C": {
+      "name": "Koordinácia",
+      "icon": "coordination"
+    },
+    "R": {
+      "name": "Odpoveď",
+      "icon": "response"
+    },
+    "D": {
+      "name": "Cvičenie / Test",
+      "icon": "drill"
+    },
+    "L": {
+      "name": "Život / Voľný čas",
+      "icon": "leisure"
+    },
+    "X": {
+      "name": "Hrozba / Bezpečnosť",
+      "icon": "threat"
+    },
+    "H": {
+      "name": "Mám / Ponúkam zdroje",
+      "icon": "resources"
+    },
+    "B": {
+      "name": "Maják",
+      "icon": "beacon"
+    }
+  },
+  "codes": {
+    "M01": "Zranenie",
+    "M02": "Osoba v bezvedomí",
+    "M03": "Ťažkosti s dýchaním",
+    "M04": "Srdcové problémy",
+    "M05": "Podchladenie",
+    "M06": "Silné krvácanie",
+    "M07": "Zlomenina / imobilný",
+    "M08": "Popáleniny",
+    "M09": "Viacero zranených",
+    "M10": "Mŕtvy",
+    "M11": "Uhryznutie / bodnutie zvieraťom",
+    "M12": "Alergická reakcia / anafylaxia",
+    "M13": "Otrava / toxická expozícia",
+    "M14": "Osoby nájdené nažive",
+    "M15": "Oblasť prehľadaná, žiadne obete",
+    "M16": "Potrebný výsadok zdravotníckeho materiálu",
+    "M17": "Úpal / tepelný šok",
+    "M18": "Mŕtvica",
+    "M19": "Poranenie hlavy",
+    "M20": "Nutná lekárska evakuácia",
+    "T01": "Cesta zablokovaná",
+    "T02": "Zničený most",
+    "T03": "Zrútená budova",
+    "T04": "Záplavy",
+    "T05": "Zosuv pôdy",
+    "T06": "Výpadok elektriny",
+    "T07": "Požiar",
+    "T08": "Lavína",
+    "T09": "Chodník nepriechodný",
+    "T10": "Úkryt k dispozícii",
+    "T11": "Topenie sa / potrebná záchrana z vody",
+    "T12": "Kontaminácia vody",
+    "T13": "Zemetrasenie",
+    "T14": "Únik plynu",
+    "T15": "Chemický únik / nebezpečné látky",
+    "T16": "Dopravná nehoda",
+    "T17": "Požiar vozidla",
+    "T18": "Poškodenie železničnej trate / vykoľajenie",
+    "T19": "Priehrada poškodená / pretrhnutá",
+    "T20": "Spadnuté elektrické vedenie / poškodená veža",
+    "W01": "Blíži sa búrka",
+    "W02": "Nulová viditeľnosť",
+    "W03": "Extrémny mráz",
+    "W04": "Extrémne teplo",
+    "W05": "Nebezpečná kvalita vzduchu",
+    "W06": "Varovanie pred cunami / prílivovou vlnou",
+    "W07": "Tornádo",
+    "W08": "Tropická cyklóna / hurikán",
+    "S01": "Potreba vody",
+    "S02": "Potreba jedla",
+    "S03": "Potreba liekov",
+    "S04": "Potreba batérie / energie",
+    "S05": "Potreba paliva",
+    "S06": "Potreba náradia",
+    "S07": "Potreba úkrytu / miesta pre [N] osôb",
+    "P01": "Uviaznutý",
+    "P02": "Evakuácia smerom k",
+    "P03": "Ukrytý na mieste",
+    "P04": "Na ceste k",
+    "P05": "Na GPS súradniciach",
+    "P06": "Stratený",
+    "P07": "Skupina rozdelená",
+    "C01": "Pošlite záchranu",
+    "C02": "Potreba transportu",
+    "C03": "Prepošli túto správu",
+    "C04": "Potvrďte prijatie",
+    "C05": "Koľko ľudí",
+    "C06": "Aký je stav",
+    "C07": "Dokážete dosiahnuť",
+    "C08": "Stretnutie na",
+    "R01": "Potvrdené",
+    "R02": "Pomoc prichádza",
+    "R03": "Príchod o [čas]",
+    "R04": "Nemôžem pomôcť",
+    "R05": "Presmerujem na",
+    "R06": "Čakajte",
+    "R07": "Situácia vyriešená / všetko v poriadku",
+    "D01": "Toto je cvičenie",
+    "D02": "Toto je test",
+    "D03": "Koniec cvičenia",
+    "D04": "Ignorujte predošlé — odoslané omylom",
+    "D05": "Koniec testu",
+    "L01": "Pivo / nápoje",
+    "L02": "Káva",
+    "L03": "Jedlo hotové",
+    "L04": "Na vrchole",
+    "L05": "V tábore",
+    "L06": "Meškám",
+    "L07": "Dobrý signál tu",
+    "L08": "Miesto na fotku",
+    "L09": "Zver spozorovaná",
+    "L10": "Krásny výhľad",
+    "L11": "Dobré podmienky na trase",
+    "L12": "Zlé podmienky na trase",
+    "L13": "Potrebujem pauzu",
+    "L14": "Idem domov",
+    "L15": "Dobré ráno / prihlásenie",
+    "L16": "Dobrú noc",
+    "L17": "Ďakujem",
+    "L18": "Zábava",
+    "L19": "Festival / udalosť tu",
+    "L20": "Test uzla / ping",
+    "X01": "Nebezpečná osoba / hrozba v blízkosti",
+    "X02": "Oblasť nebezpečná — vyhnite sa",
+    "X03": "Počuť streľbu / výbuchy",
+    "X04": "Občianske nepokoje / nebezpečný dav",
+    "X05": "Hlásená krádež / rabovanie",
+    "X06": "Prítomné orgány / záchranné služby",
+    "X07": "Kontrolný bod / uzávierka cesty (úrady)",
+    "H01": "K dispozícii voda",
+    "H02": "K dispozícii jedlo",
+    "H03": "K dispozícii zdravotnícky materiál",
+    "H04": "K dispozícii energia / nabíjanie",
+    "H05": "K dispozícii palivo",
+    "H06": "K dispozícii náradie",
+    "H07": "K dispozícii úkryt / miesto pre [N] osôb",
+    "H08": "K dispozícii doprava / vozidlo",
+    "B01": "Automatický tiesňový maják aktívny — odosielateľ nemusí reagovať",
+    "B02": "Maják potvrdený — znížiť frekvenciu vysielania",
+    "B03": "Zrušiť maják — som v poriadku"
+  },
+  "ui": {
+    "unknown_code": "Neznámy kód"
+  },
+  "deprecations": {}
+}
