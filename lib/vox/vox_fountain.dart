@@ -40,7 +40,14 @@ int voxFountainNeeded(int missing) =>
     missing <= 0 ? 0 : missing + (missing * 15 + 99) ~/ 100 + 1;
 
 /// Repair packets after a whole clip's first pass: about a tenth, at least 2.
-int voxFountainFirstPass(int total) => total < 2 ? 0 : (total + 9) ~/ 10 + 1;
+/// Even faster MediaMesh ([even]): about a quarter. MediaMesh's airtime is
+/// nearly all free, and each listener that finishes without asking saves a
+/// request round of a minute or more.
+int voxFountainFirstPass(int total, {bool even = false}) => total < 2
+    ? 0
+    : even
+    ? (total + 3) ~/ 4 + 1
+    : (total + 9) ~/ 10 + 1;
 
 /// The most loss the repair packets are sized for (percent): a listener
 /// losing more is on a poor link of its own, and asks again. Was 40, which
@@ -67,8 +74,9 @@ int voxPushRepairs({
   required int total,
   required int lossPct,
   required int parity,
+  bool even = false,
 }) {
-  final share = voxFountainPassShare(total, lossPct) - parity;
+  final share = voxFountainPassShare(total, lossPct, even: even) - parity;
   return share > 0 ? share : 0;
 }
 
@@ -76,12 +84,12 @@ int voxPushRepairs({
 /// are lost on the way: enough to mend what the worst-placed listener lost
 /// without asking again (each request round through repeaters costs a minute
 /// or more), and never under [voxFountainFirstPass].
-int voxFountainPassShare(int count, int lossPct) {
+int voxFountainPassShare(int count, int lossPct, {bool even = false}) {
   if (count < 2) return 0;
   final l = _lossOf(lossPct);
   final keep = 100 - l;
   final sized = (count * l * 110 + 100 * keep - 1) ~/ (100 * keep) + 2;
-  final first = voxFountainFirstPass(count);
+  final first = voxFountainFirstPass(count, even: even);
   return sized > first ? sized : first;
 }
 
@@ -98,10 +106,11 @@ int voxFountainOwed({
   required int covered,
   int sentSince = 0,
   int lossPct = 0,
+  bool even = false,
 }) {
   final owed =
       voxFountainNeededAt(uncovered, lossPct) +
-      voxFountainPassShare(covered, lossPct) -
+      voxFountainPassShare(covered, lossPct, even: even) -
       sentSince;
   return owed < 0 ? 0 : owed;
 }

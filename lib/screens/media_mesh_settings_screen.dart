@@ -587,6 +587,25 @@ class _MediaMeshSettingsScreenState extends State<MediaMeshSettingsScreen> {
                             onChanged: voice.setFastMediaMesh,
                           ),
                         ),
+                        // Shorter waits, more repair packets up front and
+                        // more asks, and self-mending voice pushes (Fast
+                        // MediaMesh only).
+                        ListenableBuilder(
+                          listenable: voice,
+                          builder: (context, _) => SwitchListTile(
+                            secondary: const Icon(Icons.bolt),
+                            title: Text(l10n.vox_evenFasterMediaMeshTitle),
+                            subtitle: Text(
+                              l10n.vox_evenFasterMediaMeshSubtitle,
+                            ),
+                            value:
+                                voice.fastMediaMesh &&
+                                voice.evenFasterMediaMesh,
+                            onChanged: voice.fastMediaMesh
+                                ? voice.setEvenFasterMediaMesh
+                                : null,
+                          ),
+                        ),
                         // Packet spacing that learns (Fast MediaMesh only); off
                         // is the spacing as it was.
                         ListenableBuilder(

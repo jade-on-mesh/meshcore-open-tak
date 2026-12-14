@@ -38,8 +38,13 @@ Duration voxGapRequestDelay({
 /// for the sender's radio to clear its queue (it was 2.5 s). Two gaps asked
 /// again too soon on lossy links and had packets sent twice. Mirrored in
 /// Wadamesh (VoxFetch::stallWait).
-Duration voxStallWait(Duration packetGap) =>
-    packetGap * 3 + const Duration(milliseconds: 1000);
+///
+/// Even faster MediaMesh ([even]): two gaps and 0.7 s. More of each clip's
+/// repair packets go out up front, so a packet asked for twice is rarer, and
+/// most of a photo's time was spent waiting to ask again.
+Duration voxStallWait(Duration packetGap, {bool even = false}) => even
+    ? packetGap * 2 + const Duration(milliseconds: 700)
+    : packetGap * 3 + const Duration(milliseconds: 1000);
 
 /// After a marked packet (0x58) saying [left] more of the answer are to come,
 /// [gapMs] apart: how long before asking for what's missing. None left: the
@@ -57,9 +62,9 @@ int voxMarkedWaitMs(int left, int gapMs) =>
 /// sender stopped part-way is asked for again in seconds rather than after
 /// every gap it said was still to come (a Max clip whose burst stopped with
 /// ~100 marked as left waited 3 min 36 s).
-int voxMarkedStallWaitMs(int left, int gapMs) => min(
+int voxMarkedStallWaitMs(int left, int gapMs, {bool even = false}) => min(
   voxMarkedWaitMs(left, gapMs),
-  voxStallWait(Duration(milliseconds: gapMs)).inMilliseconds,
+  voxStallWait(Duration(milliseconds: gapMs), even: even).inMilliseconds,
 );
 
 /// Packets in a row a burst or serve carries on through when the radio is
@@ -84,20 +89,27 @@ const Duration voxSlowConfirmPause = Duration(seconds: 1);
 /// asked again 11-14 s later even direct or a hop away. A zero-hop request
 /// is answered by the sender at once or a holder within 3 s. Mirrored in
 /// Wadamesh (VoxFetch::waitFor).
+///
+/// Even faster MediaMesh ([even], MediaMesh's fast packets only): 400 ms a
+/// hop beyond the two airtimes rather than 700, and a 1.5 s margin rather
+/// than 2.5 s. On the analyzer (Dec 2026) a piece took about 0.7 s a hop on
+/// 250 kHz, airtime and relay wait together, well inside 2 airtimes + 400 ms.
 int voxAnswerWaitMs({
   required int trips,
   required int hops,
   required int airMs,
   bool zeroHop = false,
   bool channel = false,
+  bool even = false,
 }) {
-  final hopMs = airMs * 2 + 700;
   final fast = airMs < 400;
-  if (zeroHop) return 2 * hopMs + (fast ? 3500 : 6000);
+  final tight = even && fast;
+  final hopMs = airMs * 2 + (tight ? 400 : 700);
+  if (zeroHop) return 2 * hopMs + (fast ? (tight ? 2500 : 3500) : 6000);
   if (!fast) return trips * (hops + 1) * hopMs + 8000;
   final t = channel ? min(trips, 2) : trips;
   return t * (hops + 1) * hopMs +
-      2500 +
+      (tight ? 1500 : 2500) +
       (channel ? voxFloodSettleMaxMs(airMs, hops) : 0);
 }
 
@@ -227,16 +239,27 @@ const int voxHolderSpreadMs = 2000;
 const int voxMaxAttempts = 15;
 const int voxMaxStalls = 3;
 
-int voxAttemptBudget(int total) => max(voxMaxAttempts, 10 + total ~/ 6);
+///
+/// Even faster MediaMesh ([even]): half as many again, since each request
+/// is asked sooner and after a shorter backoff.
+int voxAttemptBudget(int total, {bool even = false}) {
+  final b = max(voxMaxAttempts, 10 + total ~/ 6);
+  return even ? b * 3 ~/ 2 : b;
+}
 
 /// Fetch requests in a row that may bring nothing before giving up. With far
 /// fewer than all the packets missing the sender is there and the link
 /// works: keep at it rather than stop a packet or two short.
-int voxStallBudget(int received, int total) {
-  if (received <= 0 || total <= 0) return voxMaxStalls;
-  if (received * 10 >= total * 9 || total - received <= 4) return 8;
-  if (received * 2 >= total) return 5;
-  return voxMaxStalls;
+///
+/// Even faster MediaMesh ([even]): two more each (5 rather than 3 with
+/// little here). In the MediaMeshLab, a quarter of repair packets up front
+/// and 5 asks took clips arriving whole from 45% to 62%.
+int voxStallBudget(int received, int total, {bool even = false}) {
+  final more = even ? 2 : 0;
+  if (received <= 0 || total <= 0) return voxMaxStalls + more;
+  if (received * 10 >= total * 9 || total - received <= 4) return 8 + more;
+  if (received * 2 >= total) return 5 + more;
+  return voxMaxStalls + more;
 }
 
 /// Each fetch request in a row that brought nothing waits longer for its
@@ -244,7 +267,19 @@ int voxStallBudget(int received, int total) {
 /// gone), then half as long again each time, at most 4 minutes. Requests
 /// repeated at the same pace kept failing the same way (attempts 4-11 of one
 /// clip came every 25-60 s), and each one is airtime on a busy channel.
-Duration voxStallBackoff(Duration wait, int stalls) {
+///
+/// Even faster MediaMesh ([even]): up to 2x over the first four, then a
+/// quarter longer each time, at most [voxStallBackoffEvenCap]. MediaMesh's
+/// airtime is nearly all free (the analyzer, Dec 2026), and the slowest
+/// tenth of photos took about an hour, nearly all of it these waits.
+Duration voxStallBackoff(Duration wait, int stalls, {bool even = false}) {
+  if (even) {
+    var d = wait + wait * min(stalls, 4) ~/ 4;
+    for (var i = 4; i < stalls && d < voxStallBackoffEvenCap; i++) {
+      d = d * 5 ~/ 4;
+    }
+    return d < voxStallBackoffEvenCap ? d : voxStallBackoffEvenCap;
+  }
   var d = wait + wait * min(stalls, 4) ~/ 2;
   for (var i = 4; i < stalls && d < voxStallBackoffCap; i++) {
     d = d * 3 ~/ 2;
@@ -253,6 +288,9 @@ Duration voxStallBackoff(Duration wait, int stalls) {
 }
 
 const Duration voxStallBackoffCap = Duration(minutes: 4);
+
+/// The longest a request waits with Even faster MediaMesh.
+const Duration voxStallBackoffEvenCap = Duration(minutes: 1);
 
 /// A stock repeater's relay of a flooded packet: its random wait (up to 2.5
 /// airtimes, maybe at a slower coding rate: the 1.15) and the airtime itself.
@@ -623,18 +661,23 @@ class VoxFloodAnswer {
 /// asking again would only queue; and each request floods the main mesh,
 /// where every repeater scanning radio2 misses radio2 packets while it
 /// relays one. Other clips on the air don't hold it. Null to ask now; never
-/// past [voxBusyAirHoldMaxMs] after asking.
+/// past [voxBusyAirHoldMaxMs] after asking ([voxBusyAirHoldMaxEvenMs] with
+/// Even faster MediaMesh, [even]).
 int? voxBusyAirHoldMs({
   required int sinceHeardMs,
   required int sinceAskedMs,
   required int quietMs,
+  bool even = false,
 }) {
-  if (sinceAskedMs > voxBusyAirHoldMaxMs) return null;
+  if (sinceAskedMs > (even ? voxBusyAirHoldMaxEvenMs : voxBusyAirHoldMaxMs)) {
+    return null;
+  }
   final wait = quietMs - sinceHeardMs;
   return wait > 0 ? wait : null;
 }
 
 const int voxBusyAirHoldMaxMs = 180000;
+const int voxBusyAirHoldMaxEvenMs = 60000;
 
 /// The longest a sender waits before answering a request that came [hops]
 /// repeaters (VoxFloodPace.settleMs with everything it can learn).

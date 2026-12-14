@@ -1099,6 +1099,18 @@ abstract class AppLocalizations {
   /// **'Error correction'**
   String get vox_errorCorrectionTitle;
 
+  /// No description provided for @vox_evenFasterMediaMeshTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Even faster MediaMesh'**
+  String get vox_evenFasterMediaMeshTitle;
+
+  /// No description provided for @vox_evenFasterMediaMeshSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Asks again sooner for missing pieces, with waits sized for the route, sends more repair packets up front and keeps asking longer before giving up. Voice messages carry enough repair packets that far listeners rarely need to ask. Needs Fast MediaMesh.'**
+  String get vox_evenFasterMediaMeshSubtitle;
+
   /// No description provided for @vox_extraParityTitle.
   ///
   /// In en, this message translates to:

@@ -607,6 +607,7 @@ class VoxVoiceService extends ChangeNotifier {
       _pushChannelClips = prefs.getBool(_kPushChannel) ?? true;
       _dataAudio = prefs.getBool(_kDataAudio) ?? false;
       _fastMediaMesh = prefs.getBool(_kFastMediaMesh) ?? true;
+      _evenFasterMediaMesh = prefs.getBool(_kEvenFasterMediaMesh) ?? false;
       _adaptiveSpacing = prefs.getBool(_kAdaptiveSpacing) ?? true;
       _sendQueue = prefs.getBool(_kSendQueue) ?? true;
       _errorCorrection = prefs.getBool(_kErrorCorrection) ?? true;
@@ -1324,15 +1325,22 @@ class VoxVoiceService extends ChangeNotifier {
     // Only loss several listeners reported lately, at most 20%
     // (VoxFloodPace.pushLossPct): one far listener doesn't size every post.
     final loss = extra ? _paceFor(channel).pushLossPct() : 0;
+    burst.even = _even;
+    // Even faster MediaMesh: a voice clip is a few packets, so its push
+    // carries repair packets for as much loss as they're ever sized for:
+    // listeners repeaters away finish from the push instead of asking.
+    final voiceEven = _even && !image && _fountainOn;
+    final pushLoss = voiceEven ? voxLossCapPct : loss;
     if (_errorCorrection) {
       burst.addParity(total, image: image, lossPct: _fountainOn ? 0 : loss);
     }
-    if (extra && _fountainOn) {
-      burst.lossPct = loss;
+    if ((extra || voiceEven) && _fountainOn) {
+      burst.lossPct = pushLoss;
       burst.pushRepairs = voxPushRepairs(
         total: total,
-        lossPct: loss,
+        lossPct: pushLoss,
         parity: voxFecTotalParity(total, image: image),
+        even: _even,
       );
     }
     burst.pushing = true;
@@ -1470,7 +1478,7 @@ class VoxVoiceService extends ChangeNotifier {
   /// stopped, and at least 8 s.
   Duration _remoteQuiet(_IncomingClip clip) {
     final gap = clip.relayed ? _packetGap(flood: true) : _zeroHopGap();
-    final w = voxStallWait(gap);
+    final w = voxStallWait(gap, even: _even);
     return w < const Duration(seconds: 8) ? const Duration(seconds: 8) : w;
   }
 
@@ -1815,7 +1823,8 @@ class VoxVoiceService extends ChangeNotifier {
       if (method != _Method.channel && method != _Method.zeroHop) {
         clip.directFailures++;
       }
-      if (clip.attempts < voxAttemptBudget(clip.envelope.totalPackets)) {
+      if (clip.attempts <
+          voxAttemptBudget(clip.envelope.totalPackets, even: _even)) {
         await _attempt(clip);
       } else {
         _fail(clip, 'Could not send request: $e');
@@ -1845,11 +1854,14 @@ class VoxVoiceService extends ChangeNotifier {
         airMs: _packetAir().inMilliseconds,
         zeroHop: clip.lastMethod == _Method.zeroHop,
         channel: clip.lastMethod == _Method.channel,
+        even: _even,
       ),
     );
     // Once packets flow, the stream is live: silence for a few packet gaps
     // means its tail was lost, not that the request is still on its way.
-    if (clip.status == VoxClipStatus.receiving) return voxStallWait(perPacket);
+    if (clip.status == VoxClipStatus.receiving) {
+      return voxStallWait(perPacket, even: _even);
+    }
     // Asked while the clip was still on the air: a holder answers only once
     // it has gone quiet, which can take up to voxHolderAirWaitMaxMs.
     return clip.airBusyAtAsk
@@ -1859,7 +1871,7 @@ class VoxVoiceService extends ChangeNotifier {
 
   void _armWatchdog(_IncomingClip clip) {
     clip.watchdog?.cancel();
-    final wait = voxStallBackoff(_waitFor(clip), clip.stalls);
+    final wait = voxStallBackoff(_waitFor(clip), clip.stalls, even: _even);
     clip.watchdog = Timer(wait, () => _onWatchdog(clip));
   }
 
@@ -1871,7 +1883,7 @@ class VoxVoiceService extends ChangeNotifier {
     final gap = clip.relayed ? _packetGap(flood: true) : _zeroHopGap();
     // Everyone in range hears the same push stop: spread their requests.
     final jitter = Duration(milliseconds: _rng.nextInt(1500));
-    clip.watchdog = Timer(voxStallWait(gap) + jitter, () {
+    clip.watchdog = Timer(voxStallWait(gap, even: _even) + jitter, () {
       if (clip.isComplete || clip.status != VoxClipStatus.remote) return;
       if (!_connector.isConnected) return;
       if (!voxShouldFinishPassive(
@@ -1932,6 +1944,7 @@ class VoxVoiceService extends ChangeNotifier {
         sinceHeardMs: now.difference(anyHeard).inMilliseconds,
         sinceAskedMs: now.difference(asked).inMilliseconds,
         quietMs: quiet,
+        even: _even,
       );
       if (hold != null) {
         if (!clip.busyHoldLogged) {
@@ -1953,7 +1966,11 @@ class VoxVoiceService extends ChangeNotifier {
     }
     final progressed = clip.packets.length > clip.packetsAtLastAttempt;
     final total = clip.envelope.totalPackets;
-    final stallBudget = voxStallBudget(clip.packets.length, total);
+    final stallBudget = voxStallBudget(
+      clip.packets.length,
+      total,
+      even: _even,
+    );
     _logEvent(
       'timeout after ${clip.lastMethod?.name}: '
       '${clip.packets.length}/${clip.envelope.totalPackets} packets'
@@ -2000,7 +2017,7 @@ class VoxVoiceService extends ChangeNotifier {
         _connector.supportsChannelData &&
         !clip.triedChannel;
     if ((clip.stalls < stallBudget || channelLeft) &&
-        clip.attempts < voxAttemptBudget(total)) {
+        clip.attempts < voxAttemptBudget(total, even: _even)) {
       await _attempt(clip);
       return;
     }
@@ -2536,6 +2553,28 @@ class VoxVoiceService extends ChangeNotifier {
   /// flooded answers start at, and may learn down to, a tighter spacing
   /// (VoxFloodPace.fast). Off: as before, for comparing.
   bool get fastMediaMesh => _fastMediaMesh;
+
+  static const _kEvenFasterMediaMesh = 'vox_even_faster_mediamesh';
+  bool _evenFasterMediaMesh = false;
+
+  /// Even faster MediaMesh (with Fast MediaMesh): shorter waits before
+  /// asking again, sized for the route rather than fixed, and shorter
+  /// backoff (vox_timing.dart, `even`); a quarter of repair packets up front
+  /// rather than a tenth, and more asks before giving up; and voice pushes
+  /// carry repair packets sized for a lossy route, so listeners rarely have
+  /// to fetch the rest. Off by default. Mirrored in Wadamesh.
+  bool get evenFasterMediaMesh => _evenFasterMediaMesh;
+
+  bool get _even => _fastMediaMesh && _evenFasterMediaMesh;
+
+  Future<void> setEvenFasterMediaMesh(bool v) async {
+    _evenFasterMediaMesh = v;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kEvenFasterMediaMesh, v);
+    } catch (_) {}
+  }
 
   static const _kSendQueue = 'vox_send_queue';
   bool _sendQueue = true;
@@ -3376,7 +3415,9 @@ class VoxVoiceService extends ChangeNotifier {
         final gap = clip.rxGaps > 0
             ? clip.rxGapMs
             : _burstGap(clip).inMilliseconds;
-        final wait = Duration(milliseconds: voxMarkedStallWaitMs(left, gap));
+        final wait = Duration(
+          milliseconds: voxMarkedStallWaitMs(left, gap, even: _even),
+        );
         if (left == 0) {
           _logEvent(
             'answer over (marked), ${clip.missing.length} missing; '
@@ -3789,6 +3830,7 @@ class VoxVoiceService extends ChangeNotifier {
       key,
       () => _ChannelBurst(req.sessionId, channel),
     );
+    burst.even = _even;
     burst.askedAt ??= DateTime.now();
     if (lossPct > burst.lossPct) burst.lossPct = lossPct;
     var wanted = req.missingIndices ?? List<int>.generate(total, (i) => i);
@@ -5490,6 +5532,7 @@ class _ChannelBurst {
         covered: covered,
         sentSince: repairsSent - n.repairsAt,
         lossPct: n.lossPct,
+        even: even,
       );
       if (d > due) due = d;
     }
@@ -5504,6 +5547,9 @@ class _ChannelBurst {
   /// Extra parity on a push: repair packets after the data and parity, for
   /// the loss listeners report (voxPushRepairs).
   int pushRepairs = 0;
+
+  /// Even faster MediaMesh: a quarter of repair packets per pass.
+  bool even = false;
 
   void addParity(int total, {required bool image, int lossPct = 0}) {
     if (lossPct > parityLossPct) parityLossPct = lossPct;

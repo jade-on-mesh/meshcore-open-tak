@@ -50,7 +50,7 @@ Below radio2, **MediaMesh Settings** holds the phone's own photo and voice setti
 
 - **Mapping**: Map MediaMesh coverage, sharing coverage points and delivery receipts (see below)
 - **Autoplay**: **Auto-play voice, auto-show photos**, and under it **Also auto-download in channels** (both on by default; with channel auto-download off, a channel photo or clip only downloads when you tap it, or when it reaches you anyway)
-- **Speed & Routing**: **Send channel photos and voice right away**, **Fast MediaMesh** and **Adaptive spacing** (see below), and sending photos and voice through chosen repeaters
+- **Speed & Routing**: **Send channel photos and voice right away**, **Fast MediaMesh**, **Even faster MediaMesh** and **Adaptive spacing** (see below), and sending photos and voice through chosen repeaters
 - **Voice Quality**: **Mimi voice model** / **Send voice with Mimi**, **AI voice restorer**, **Codec2 quality**
 - **Tools**: a **Temporary radio2** profile and the **Radio console** (with a radio that has radio2), **Diagnostics and tests** (the transfer log, link test and transfer test), and **Data Audio** (also in App Settings)
 
@@ -238,6 +238,13 @@ Wadamesh TAK standalones do the same (**Settings → MediaMesh → Fast MediaMes
 - The learnt gap is kept across restarts, per channel, and starts again when the radio2 settings change. The sender's log line says "N ms apart (adaptive)".
 
 Switch it off for the spacing of the 2026-11-18 field test (a 3-part SuperMax in 10.0 minutes), kept as the branch `mediamesh-gold-2026-11-18` in this repo and in Wadamesh TAK.
+
+**Even faster MediaMesh** (**Settings → MediaMesh Settings**, under Fast MediaMesh; off by default, needs Fast MediaMesh). Built from the analyzer's MediaMesh data (Dec 2026): radio2's airtime was nearly all free, about half of a photo's time went on waiting before asking again, and the slowest tenth of photos took about an hour, nearly all of it repair rounds. With it on:
+- **Shorter waits before asking again** (`vox_timing.dart`, `even`). A stalled transfer is asked for again after two packet gaps and 0.7 s instead of three gaps and 1 s. On MediaMesh's fast packets a request's answer is expected after 2 airtimes and 400 ms a hop (not 700 ms), with a 1.5 s margin instead of 2.5 s; a piece was measured at about 0.7 s a hop on 250 kHz. Requests that bring nothing back off by a quarter each (at most twice over the first four), never past 1 minute instead of 4, and a request held while its own transfer is still on the air asks again after 1 minute at most instead of 3.
+- **More repair packets up front, more asks** (`vox_fountain.dart`). A whole clip's pass ends with about a quarter of its packet count in repair packets rather than a tenth; loss reports still size it when they ask for more. A transfer may ask two more times in a row before giving up, and makes half as many requests again in all. In the analyzer's MediaMeshLab this took clips arriving whole from 45% to 62% for about 18% more radio2 airtime.
+- **Voice pushes that finish themselves.** A channel voice clip's push carries repair packets sized for 25% loss (the most they ever are), whatever listeners reported. Voice clips are a few packets, so that's a handful more, and listeners repeaters away finish from the push instead of asking.
+
+Only this phone's own requests and answers change: listeners and senders with it off, or on older apps and standalones, work with it as before. Wadamesh TAK standalones have the same switch (**Settings → MediaMesh → Fast MediaMesh → Even faster MediaMesh**).
 
 **Rolling back.** Switch Fast MediaMesh off, on one phone or standalone or on all of them, and transfers work exactly as they did before. That covers the requests, the answers and the spacing. Phones and standalones with it on and off still work together. To take it out of the app altogether, revert the pull request that added it (and its Wadamesh TAK counterpart).
 

@@ -405,4 +405,60 @@ void main() {
     // Neither: the first that came.
     expect(voxPickServe([200, 10], smallFirst: false), 0);
   });
+
+  test('even faster MediaMesh: shorter waits, more asks, shorter backoff', () {
+    const gap = Duration(milliseconds: 800);
+    expect(voxStallWait(gap, even: true), const Duration(milliseconds: 2300));
+    expect(
+      voxStallWait(gap, even: true),
+      lessThan(voxStallWait(gap)),
+    );
+    // 250 kHz MediaMesh: 2 airtimes + 400 ms a hop, a 1.5 s margin.
+    expect(
+      voxAnswerWaitMs(
+        trips: 3,
+        hops: 1,
+        airMs: 157,
+        channel: true,
+        even: true,
+      ),
+      2 * 2 * 714 + 1500 + voxFloodSettleMaxMs(157, 1),
+    );
+    expect(
+      voxAnswerWaitMs(trips: 2, hops: 0, airMs: 157, zeroHop: true, even: true),
+      2 * 714 + 2500,
+    );
+    // The main mesh's slow packets keep their waits.
+    expect(
+      voxAnswerWaitMs(
+        trips: 3,
+        hops: 1,
+        airMs: 1200,
+        channel: true,
+        even: true,
+      ),
+      voxAnswerWaitMs(trips: 3, hops: 1, airMs: 1200, channel: true),
+    );
+    expect(voxAttemptBudget(17, even: true), 22);
+    expect(voxAttemptBudget(234, even: true), 73);
+    expect(voxStallBudget(0, 234, even: true), voxMaxStalls + 2);
+    expect(voxStallBudget(120, 234, even: true), 7);
+    expect(voxStallBudget(233, 234, even: true), 10);
+    const w = Duration(seconds: 10);
+    expect(voxStallBackoff(w, 0, even: true), w);
+    expect(
+      voxStallBackoff(w, 1, even: true),
+      const Duration(milliseconds: 12500),
+    );
+    expect(voxStallBackoff(w, 4, even: true), const Duration(seconds: 20));
+    expect(voxStallBackoff(w, 5, even: true), const Duration(seconds: 25));
+    expect(voxStallBackoff(w, 9, even: true), voxStallBackoffEvenCap);
+    expect(
+      voxMarkedStallWaitMs(100, 2100, even: true),
+      voxStallWait(
+        const Duration(milliseconds: 2100),
+        even: true,
+      ).inMilliseconds,
+    );
+  });
 }

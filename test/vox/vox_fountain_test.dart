@@ -245,4 +245,37 @@ void main() {
     // Parity already covers it: none.
     expect(voxPushRepairs(total: 10, lossPct: 0, parity: 3), 0);
   });
+
+  test('even faster MediaMesh: a quarter of repair packets up front', () {
+    expect(voxFountainFirstPass(217, even: true), 56);
+    expect(voxFountainFirstPass(1, even: true), 0);
+    expect(voxFountainPassShare(226, 0, even: true), 58);
+    // Loss still sizes it when that asks for more.
+    expect(
+      voxFountainPassShare(226, 20, even: true),
+      voxFountainPassShare(226, 20),
+    );
+    expect(
+      voxPushRepairs(total: 226, lossPct: 0, parity: 24, even: true),
+      58 - 24,
+    );
+    expect(
+      voxFountainOwed(uncovered: 0, covered: 221, even: true),
+      voxFountainFirstPass(221, even: true),
+    );
+    // A request held while its transfer is on the air: a minute at most.
+    expect(
+      voxBusyAirHoldMs(
+        sinceHeardMs: 0,
+        sinceAskedMs: 61000,
+        quietMs: 4000,
+        even: true,
+      ),
+      isNull,
+    );
+    expect(
+      voxBusyAirHoldMs(sinceHeardMs: 0, sinceAskedMs: 61000, quietMs: 4000),
+      4000,
+    );
+  });
 }
