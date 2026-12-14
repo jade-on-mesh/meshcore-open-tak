@@ -277,6 +277,10 @@ public final class AppRadio implements MeshRadio {
                     l.onTeamPayload(b.getByteArray(BridgeProtocol.K_PAYLOAD),
                             b.getBoolean(BridgeProtocol.K_OWN));
                 return true;
+            case BridgeProtocol.COT_EVENT:
+                if (l != null)
+                    l.onCotEvent(b.getString("xml", ""), b.getString("toast"));
+                return true;
             case BridgeProtocol.MEDIA_STATE:
             case BridgeProtocol.MEDIA_CHUNK_OUT:
             case BridgeProtocol.MEDIA_REGISTERED: {

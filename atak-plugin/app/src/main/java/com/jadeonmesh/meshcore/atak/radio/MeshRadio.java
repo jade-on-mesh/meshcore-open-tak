@@ -40,6 +40,14 @@ public interface MeshRadio {
          * sent by the app itself). own = this phone's radio sent it.
          */
         void onTeamPayload(byte[] payload, boolean own);
+
+        /**
+         * App mode only: a CoT event the app built for ATAK (an MECP
+         * emergency message decoded from a channel or DM), with a line to
+         * toast, or null.
+         */
+        default void onCotEvent(String xml, String toast) {
+        }
     }
 
     /** Result callback. message is null on success. */

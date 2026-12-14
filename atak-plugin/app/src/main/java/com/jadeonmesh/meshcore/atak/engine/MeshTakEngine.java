@@ -363,6 +363,24 @@ public final class MeshTakEngine implements MeshRadio.Listener,
         });
     }
 
+    /** An MECP message the app decoded: its marker or GeoChat line. */
+    @Override
+    public void onCotEvent(String xml, String toast) {
+        h.post(() -> {
+            if (xml == null || xml.isEmpty())
+                return;
+            XNode ev = XNode.parse(xml);
+            if (ev == null || !"event".equals(ev.name))
+                return;
+            received++;
+            sink.dispatch(ev);
+            if (toast != null && !toast.isEmpty()) {
+                log.add(toast);
+                sink.toast(toast);
+            }
+        });
+    }
+
     @Override
     public void onRawData(byte[] payload) {
         MediaBackend m = media;

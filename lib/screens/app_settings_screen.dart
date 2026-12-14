@@ -2121,6 +2121,16 @@ class _NotificationsSettingsSectionState
               value: settings.mecpMaydayAlerts,
               onChanged: settingsService.setMecpMaydayAlerts,
             ),
+            if (settings.mecpMaydayAlerts)
+              SwitchListTile(
+                contentPadding: tilePadding.add(
+                  const EdgeInsets.only(left: 40),
+                ),
+                title: Text(l10n.mecp_fullScreenTitle),
+                subtitle: Text(l10n.mecp_fullScreenSubtitle),
+                value: settings.mecpMaydayFullScreen,
+                onChanged: settingsService.setMecpMaydayFullScreen,
+              ),
             const Divider(height: 1, indent: 16),
             SwitchListTile(
               contentPadding: tilePadding,

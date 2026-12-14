@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:ui' show PlatformDispatcher;
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:meshcore_open/storage/region_store.dart';
@@ -12,6 +11,7 @@ import 'package:flutter_blue_plus_platform_interface/flutter_blue_plus_platform_
 
 import '../mecp/mecp.dart';
 import '../mecp/mecp_codebook.dart';
+import '../mecp/mecp_feed.dart';
 import '../utils/advert_signature.dart';
 import '../models/channel.dart';
 import '../models/channel_message.dart';
@@ -12577,6 +12577,17 @@ class MeshCoreConnector extends ChangeNotifier {
           !message.isCli &&
           _appSettingsService != null) {
         final settings = _appSettingsService!.settings;
+        final mecpKey =
+            'dm:${message.senderKeyHex}:${message.timestamp.millisecondsSinceEpoch}:${message.text}';
+        if (contact?.type == advTypeChat || contact?.type == advTypeRoom) {
+          _noteMecp(
+            message.text,
+            sender: contact?.name ?? 'Unknown',
+            where: contact?.name ?? 'Unknown',
+            key: mecpKey,
+            at: message.timestamp,
+          );
+        }
         // An MECP MAYDAY alerts like a team SOS (lib/mecp/).
         final mayday =
             settings.notificationsEnabled &&
@@ -12585,7 +12596,7 @@ class MeshCoreConnector extends ChangeNotifier {
               message.text,
               senderName: contact?.name ?? 'Unknown',
               where: contact?.name ?? 'Unknown',
-              key: '${message.senderKeyHex}${message.timestamp}${message.text}',
+              key: mecpKey,
             );
         if (!mayday &&
             settings.notificationsEnabled &&
@@ -13002,10 +13013,19 @@ class MeshCoreConnector extends ChangeNotifier {
     final channelIndex = message.channelIndex;
     if (channelIndex == null) return;
 
+    final label = channelName ?? _channelDisplayName(channelIndex);
+    // Map pins and TAK take every MECP message, muted channel or not.
+    _noteMecp(
+      message.text,
+      sender: message.senderName,
+      where: label,
+      key: 'ch:${message.messageId}',
+      at: message.timestamp,
+    );
+
     final settings = _appSettingsService!.settings;
     if (!settings.notificationsEnabled) return;
 
-    final label = channelName ?? _channelDisplayName(channelIndex);
     final notificationMode = _appSettingsService!.getChannelNotificationMode(
       label,
     );
@@ -13025,7 +13045,7 @@ class MeshCoreConnector extends ChangeNotifier {
       message.text,
       senderName: message.senderName,
       where: label,
-      key: message.messageId,
+      key: 'ch:${message.messageId}',
     )) {
       return;
     }
@@ -13091,6 +13111,7 @@ class MeshCoreConnector extends ChangeNotifier {
       return true;
     }
     _mecpMaydayAt[senderName] = now;
+    MecpFeed.instance.raiseAlarm(key);
     unawaited(() async {
       // The codes in the phone's language (lib/mecp/mecp_codebook.dart).
       var codes = m.codes;
@@ -13122,6 +13143,22 @@ class MeshCoreConnector extends ChangeNotifier {
   }
 
   final Map<String, DateTime> _mecpMaydayAt = {};
+
+  /// A received MECP message, for the map, the alarm and TAK (MecpFeed).
+  void _noteMecp(
+    String text, {
+    required String sender,
+    required String where,
+    required String key,
+    required DateTime at,
+  }) {
+    if (!MecpMessage.looksLike(text)) return;
+    final m = MecpMessage.tryParse(text);
+    if (m == null) return;
+    MecpFeed.instance.add(
+      MecpEvent(key: key, sender: sender, where: where, message: m, at: at),
+    );
+  }
 
   /// Whether [text] mentions [name], case-insensitively, as either
   /// `@[name]` (the reply/mention prefix the app sends) or a plain `@name`.

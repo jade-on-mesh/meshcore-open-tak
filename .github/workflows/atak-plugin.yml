@@ -54,17 +54,25 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - id: fv   # the pinned Flutter version, as in check.yml
+        run: echo "v=$(tr -d '[:space:]' < .flutter-version)" >> "$GITHUB_OUTPUT"
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: ${{ steps.fv.outputs.v }}
           channel: stable
           cache: true
       - run: flutter pub get
       - name: Analyze
         # Each issue also becomes an annotation, so it's readable without the log.
         run: |
-          set -o pipefail
-          if ! flutter analyze --fatal-infos --fatal-warnings 2>&1 | tee /tmp/analyze.txt; then
-            grep -E '^\s*(info|warning|error) • ' /tmp/analyze.txt | while IFS= read -r l; do
+          # Errors fail the job; warnings and infos (main has many outside
+          # the plugin's code) are listed as annotations, as in check.yml.
+          flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee /tmp/analyze.txt || true
+          grep -E '^\s*(info|warning) • ' /tmp/analyze.txt | while IFS= read -r l; do
+            echo "::warning::$(echo "$l" | sed 's/^ *//')"
+          done
+          if grep -qE '^\s*error • ' /tmp/analyze.txt; then
+            grep -E '^\s*error • ' /tmp/analyze.txt | while IFS= read -r l; do
               echo "::error::$(echo "$l" | sed 's/^ *//')"
             done
             exit 1
@@ -100,8 +108,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - id: fv   # the pinned Flutter version, as in check.yml
+        run: echo "v=$(tr -d '[:space:]' < .flutter-version)" >> "$GITHUB_OUTPUT"
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: ${{ steps.fv.outputs.v }}
           channel: stable
           cache: true
       - run: flutter pub get

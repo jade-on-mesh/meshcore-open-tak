@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../mecp/mecp.dart';
 import '../mecp/mecp_codebook.dart';
+import '../mecp/mecp_feed.dart';
 import '../screens/coordinate_map_screen.dart';
 import '../theme/mesh_theme.dart';
 
@@ -188,3 +189,40 @@ String mecpDuration(int minutes) {
   final h = minutes ~/ 60, min = minutes % 60;
   return min == 0 ? '$h h' : '$h h $min min';
 }
+
+/// A received MECP message (a map pin) in a bottom sheet: who sent it,
+/// where, when, and the decoded card.
+Future<void> showMecpSheet(BuildContext context, MecpEvent e) =>
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) {
+        final scheme = Theme.of(ctx).colorScheme;
+        final time = MaterialLocalizations.of(
+          ctx,
+        ).formatTimeOfDay(TimeOfDay.fromDateTime(e.at.toLocal()));
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  e.where == e.sender ? e.sender : '${e.sender} · ${e.where}',
+                  style: Theme.of(ctx).textTheme.titleMedium,
+                ),
+                Text(time, style: TextStyle(color: scheme.onSurfaceVariant)),
+                const SizedBox(height: 12),
+                MecpCard(
+                  message: e.message,
+                  textColor: scheme.onSurface,
+                  fontSize: 15,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );

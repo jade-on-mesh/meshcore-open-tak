@@ -15350,6 +15350,42 @@ abstract class AppLocalizations {
   /// **'From {callsign}'**
   String mecp_from(String callsign);
 
+  /// No description provided for @mecp_fullScreenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover the screen'**
+  String get mecp_fullScreenTitle;
+
+  /// No description provided for @mecp_fullScreenSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A MAYDAY also sounds the full-screen alarm, as a team SOS does.'**
+  String get mecp_fullScreenSubtitle;
+
+  /// No description provided for @mecp_moreMaydays.
+  ///
+  /// In en, this message translates to:
+  /// **'+{count} more MAYDAY'**
+  String mecp_moreMaydays(int count);
+
+  /// No description provided for @mecp_sosChannelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Also send an SOS as MECP on'**
+  String get mecp_sosChannelLabel;
+
+  /// No description provided for @mecp_sosChannelOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get mecp_sosChannelOff;
+
+  /// No description provided for @mecp_sosChannelHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Your SOS also goes out as an MECP MAYDAY with your position and callsign, readable in any MECP app. Cancelling it sends the all-clear. Pick a public or regional channel people near you read.'**
+  String get mecp_sosChannelHelp;
+
   /// No description provided for @mecp_app.
   ///
   /// In en, this message translates to:

@@ -20,6 +20,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xml/xml.dart';
 
+import '../../mecp/mecp_codebook.dart';
+import '../../mecp/mecp_cot.dart';
+import '../../mecp/mecp_feed.dart';
 import '../../models/channel_message.dart';
 import '../team_service.dart';
 import '../team_wire.dart';
@@ -170,12 +173,28 @@ class TakService extends ChangeNotifier {
       ..onPointChanged = _onMeshPoint
       ..onAtakShapeChanged = _onMeshAtakShape
       ..onRawCot = _onMeshRawCot;
+    _mecp = MecpFeed.instance.added.listen(_onMecp);
     unawaited(_load());
     _ticker = Timer.periodic(const Duration(seconds: 30), (_) => _onTick());
   }
 
   final TeamService _team;
   late final Timer _ticker;
+  StreamSubscription<MecpEvent>? _mecp;
+
+  /// An MECP message from any channel or DM (lib/mecp/): a marker where it
+  /// has a position, and a GeoChat line when GeoChat is on.
+  Future<void> _onMecp(MecpEvent e) async {
+    if (!_publishing) return;
+    MecpCodebook? book;
+    try {
+      book = await MecpCodebook.load('en');
+    } catch (_) {}
+    if (!_publishing) return;
+    for (final xml in mecpCot(e, book: book, geoChat: _settings.geoChat)) {
+      _write(xml);
+    }
+  }
 
   static const _kSettings = 'tak_settings_v1';
   TakSettings _settings = const TakSettings();
@@ -752,6 +771,7 @@ class TakService extends ChangeNotifier {
   @override
   void dispose() {
     _ticker.cancel();
+    unawaited(_mecp?.cancel());
     unawaited(_disconnect());
     _mcast?.close();
     super.dispose();
