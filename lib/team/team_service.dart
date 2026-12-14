@@ -10,7 +10,9 @@ import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../connector/meshcore_connector.dart';
+import '../connector/meshcore_protocol.dart' show maxChannelMessageBytes;
 import '../helpers/reaction_helper.dart';
+import '../mecp/mecp_compose.dart';
 import '../models/channel.dart';
 import '../models/channel_message.dart';
 import '../services/image_chunk_transport.dart'
@@ -130,6 +132,8 @@ class TeamService extends ChangeNotifier implements TeamCompatHost {
   static const _kChannelName = 'team_channel_name';
   static const _kChannelId = 'team_channel_id';
   static const _kCallsign = 'team_callsign';
+  static const _kMecpSosChannelId = 'team_mecp_sos_channel_id';
+  static const _kMecpSosChannelName = 'team_mecp_sos_channel_name';
   static const _kRole = 'team_role';
   static const _kColor = 'team_color';
   static const _kShare = 'team_share_position';
@@ -251,6 +255,8 @@ class TeamService extends ChangeNotifier implements TeamCompatHost {
       _channelName = p.getString(_kChannelName);
       _channelId = p.getString(_kChannelId);
       _callsign = p.getString(_kCallsign) ?? '';
+      _mecpSosChannelId = p.getString(_kMecpSosChannelId);
+      _mecpSosChannelName = p.getString(_kMecpSosChannelName);
       _roleId = (p.getInt(_kRole) ?? 0).clamp(0, teamMaxRoleId);
       for (final b64 in p.getStringList(_kRoles) ?? const <String>[]) {
         final d = TeamRoleDef.tryParse(base64Decode(b64));
@@ -2317,6 +2323,84 @@ class TeamService extends ChangeNotifier implements TeamCompatHost {
     );
   }
 
+  // MECP (lib/mecp/): an SOS can also go out as an MECP MAYDAY on a channel
+  // people outside the team read (a public or regional one).
+  String? _mecpSosChannelId, _mecpSosChannelName;
+
+  /// The channel an SOS is also sent to as MECP, or null (off).
+  Channel? get mecpSosChannel {
+    final id = _mecpSosChannelId, name = _mecpSosChannelName;
+    if (id == null && name == null) return null;
+    for (final c in _connector.channels) {
+      if (id != null && c.storageId == id) return c;
+    }
+    for (final c in _connector.channels) {
+      if (id == null && name != null && c.name == name) return c;
+    }
+    return null;
+  }
+
+  /// Whether an SOS channel is set, even if this radio lacks it right now.
+  bool get mecpSosEnabled =>
+      _mecpSosChannelId != null || _mecpSosChannelName != null;
+
+  Future<void> setMecpSosChannel(Channel? c) async {
+    _mecpSosChannelId = c?.storageId;
+    _mecpSosChannelName = c?.name;
+    notifyListeners();
+    await _save((p) {
+      if (c == null) {
+        p.remove(_kMecpSosChannelId);
+        p.remove(_kMecpSosChannelName);
+      } else {
+        if (c.storageId != null) {
+          p.setString(_kMecpSosChannelId, c.storageId!);
+        } else {
+          p.remove(_kMecpSosChannelId);
+        }
+        p.setString(_kMecpSosChannelName, c.name);
+      }
+    });
+  }
+
+  /// The SOS that went out as MECP, for its all-clear.
+  int? _mecpSosAlertId;
+
+  Future<void> _sendMecpSos(TeamAlert a) async {
+    final ch = mecpSosChannel;
+    if (ch == null || a.type != TeamAlertType.sos) return;
+    _mecpSosAlertId = a.alertId;
+    try {
+      await _connector.sendChannelMessage(
+        ch,
+        mecpSosLine(
+          lat: a.lat,
+          lon: a.lon,
+          callsign: a.callsign,
+          note: a.note,
+          maxBytes: maxChannelMessageBytes(_connector.selfName),
+        ),
+      );
+    } catch (e) {
+      debugPrint('MECP SOS send failed: $e');
+    }
+  }
+
+  Future<void> _sendMecpAllClear(TeamAlert a) async {
+    if (_mecpSosAlertId != a.alertId) return;
+    _mecpSosAlertId = null;
+    final ch = mecpSosChannel;
+    if (ch == null) return;
+    try {
+      await _connector.sendChannelMessage(
+        ch,
+        mecpAllClearLine(callsign: a.callsign),
+      );
+    } catch (e) {
+      debugPrint('MECP all-clear send failed: $e');
+    }
+  }
+
   /// Raises an alert to the team. It is sent three times (radio collisions
   /// happen), then rides on every position update until cancelled.
   Future<void> raiseAlert(TeamAlertType type, {String note = ''}) async {
@@ -2335,6 +2419,7 @@ class TeamService extends ChangeNotifier implements TeamCompatHost {
     _activeOwnAlert = a;
     onAlertChanged?.call(a);
     notifyListeners();
+    unawaited(_sendMecpSos(a));
     var repeat = 0;
     for (final delay in const [0, 15, 45]) {
       if (_activeOwnAlert?.alertId != a.alertId) return;
@@ -2361,6 +2446,7 @@ class TeamService extends ChangeNotifier implements TeamCompatHost {
     );
     onAlertChanged?.call(c);
     notifyListeners();
+    unawaited(_sendMecpAllClear(a));
     await _send(c.withNonce(0).encode());
     await Future<void>.delayed(const Duration(seconds: 10));
     await _send(c.withNonce(1).encode());

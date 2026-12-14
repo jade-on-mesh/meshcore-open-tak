@@ -22,6 +22,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../mecp/mecp.dart';
+import '../../mecp/mecp_codebook.dart';
+import '../../mecp/mecp_cot.dart';
+import '../../mecp/mecp_feed.dart';
 import '../../connector/meshcore_connector.dart';
 import '../../connector/meshcore_protocol.dart';
 import '../../models/channel.dart';
@@ -45,7 +49,30 @@ class AtakPluginBridge {
     _voice.addListener(_onVoiceChanged);
     _frames = _connector.receivedFrames.listen(_onFrame);
     _team.onTeamPayload = _onTeamPayload;
+    _mecp = MecpFeed.instance.added.listen(_onMecp);
     unawaited(_loadEnabled());
+  }
+
+  StreamSubscription<MecpEvent>? _mecp;
+
+  /// An MECP message from any channel or DM (lib/mecp/), decoded here and
+  /// handed to the plugin as CoT (a marker and a GeoChat line) to put on
+  /// ATAK's map. Plugins from before 'cotEvent' ignore it.
+  Future<void> _onMecp(MecpEvent e) async {
+    if (!_clients || !_enabled) return;
+    MecpCodebook? book;
+    try {
+      book = await MecpCodebook.load('en');
+    } catch (_) {}
+    final events = mecpCot(e, book: book);
+    for (var i = 0; i < events.length; i++) {
+      await _invoke('cotEvent', {
+        'xml': events[i],
+        // One toast per MAYDAY, with the first event.
+        if (i == 0 && e.message.severity == MecpSeverity.mayday)
+          'toast': mecpPlainText(e, book),
+      });
+    }
   }
 
   /// Setting key; TakBridgeService.kt reads the same Flutter preference.
@@ -410,6 +437,7 @@ class AtakPluginBridge {
   void dispose() {
     _stateTimer?.cancel();
     unawaited(_frames?.cancel());
+    unawaited(_mecp?.cancel());
     _connector.removeListener(_stateSoon);
     _team.removeListener(_stateSoon);
     _voice.removeListener(_onVoiceChanged);

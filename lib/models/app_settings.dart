@@ -151,6 +151,9 @@ class AppSettings {
   /// MeshCore Open TAK: an MECP MAYDAY (lib/mecp/) in a channel or DM alerts
   /// like a team SOS.
   final bool mecpMaydayAlerts;
+
+  /// An MECP MAYDAY that alerts also covers the screen, as a team SOS does.
+  final bool mecpMaydayFullScreen;
   final bool notifyOnNewAdvert;
 
   /// New-node notifications sound and vibrate. Off: they show quietly.
@@ -386,6 +389,7 @@ class AppSettings {
     this.notifyOnNewMessage = true,
     this.notifyOnNewChannelMessage = true,
     this.mecpMaydayAlerts = true,
+    this.mecpMaydayFullScreen = false,
     this.notifyOnNewAdvert = true,
     this.notifyAdvertAlerts = false,
     this.autoSendZeroHopAdvertOnGpsUpdate = false,
@@ -515,6 +519,7 @@ class AppSettings {
       'notify_on_new_message': notifyOnNewMessage,
       'notify_on_new_channel_message': notifyOnNewChannelMessage,
       'mecp_mayday_alerts': mecpMaydayAlerts,
+      'mecp_mayday_full_screen': mecpMaydayFullScreen,
       'notify_on_new_advert': notifyOnNewAdvert,
       'notify_advert_alerts': notifyAdvertAlerts,
       'auto_send_zero_hop_advert_on_gps_update':
@@ -698,6 +703,8 @@ class AppSettings {
       notifyOnNewChannelMessage:
           json['notify_on_new_channel_message'] as bool? ?? true,
       mecpMaydayAlerts: json['mecp_mayday_alerts'] as bool? ?? true,
+      mecpMaydayFullScreen:
+          json['mecp_mayday_full_screen'] as bool? ?? false,
       notifyOnNewAdvert: json['notify_on_new_advert'] as bool? ?? true,
       notifyAdvertAlerts: json['notify_advert_alerts'] as bool? ?? false,
       autoSendZeroHopAdvertOnGpsUpdate:
@@ -902,6 +909,7 @@ class AppSettings {
     bool? notifyOnNewMessage,
     bool? notifyOnNewChannelMessage,
     bool? mecpMaydayAlerts,
+    bool? mecpMaydayFullScreen,
     bool? notifyOnNewAdvert,
     bool? notifyAdvertAlerts,
     bool? autoSendZeroHopAdvertOnGpsUpdate,
@@ -1014,6 +1022,7 @@ class AppSettings {
       notifyOnNewChannelMessage:
           notifyOnNewChannelMessage ?? this.notifyOnNewChannelMessage,
       mecpMaydayAlerts: mecpMaydayAlerts ?? this.mecpMaydayAlerts,
+      mecpMaydayFullScreen: mecpMaydayFullScreen ?? this.mecpMaydayFullScreen,
       notifyOnNewAdvert: notifyOnNewAdvert ?? this.notifyOnNewAdvert,
       notifyAdvertAlerts: notifyAdvertAlerts ?? this.notifyAdvertAlerts,
       autoSendZeroHopAdvertOnGpsUpdate:

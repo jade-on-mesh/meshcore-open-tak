@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../connector/meshcore_connector.dart';
 import '../l10n/l10n.dart';
+import '../models/channel.dart';
 import '../screens/map_screen.dart';
 import '../theme/mesh_theme.dart' show MapPalette;
 import '../utils/route_transitions.dart';
@@ -1893,6 +1894,39 @@ class _SetupTabState extends State<_SetupTab> {
                     }
                   }
                 : null,
+          ),
+          // MECP (lib/mecp/): an SOS readable by anyone, in any MECP app.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: DropdownButtonFormField<int>(
+              initialValue: () {
+                final i = team.mecpSosChannel?.index;
+                return i == null || i == current?.index ? -1 : i;
+              }(),
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: context.l10n.mecp_sosChannelLabel,
+                helperText: context.l10n.mecp_sosChannelHelp,
+                helperMaxLines: 4,
+                border: const OutlineInputBorder(),
+              ),
+              items: [
+                DropdownMenuItem(
+                  value: -1,
+                  child: Text(context.l10n.mecp_sosChannelOff),
+                ),
+                for (final c in context.read<MeshCoreConnector>().channels)
+                  if (c.name.isNotEmpty && c.index != current?.index)
+                    DropdownMenuItem(value: c.index, child: Text(c.name)),
+              ],
+              onChanged: (i) {
+                Channel? pick;
+                for (final c in context.read<MeshCoreConnector>().channels) {
+                  if (c.index == i) pick = c;
+                }
+                unawaited(team.setMecpSosChannel(pick));
+              },
+            ),
           ),
         ]),
         const Card(

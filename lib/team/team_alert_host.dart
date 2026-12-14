@@ -10,7 +10,10 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
+import '../mecp/mecp_feed.dart';
+import '../services/app_settings_service.dart';
 import '../vox/wav_source.dart';
+import '../widgets/mecp_card.dart';
 import 'quick_reply_ui.dart';
 import 'team_service.dart';
 import 'team_wire.dart';
@@ -88,11 +91,36 @@ class _TeamAlertHostState extends State<TeamAlertHost> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    // MECP MAYDAYs (lib/mecp/) can sound it too.
+    listenable: MecpFeed.instance,
+    builder: (context, _) => _build(context),
+  );
+
+  Widget _build(BuildContext context) {
     final team = context.watch<TeamService>();
     final alerts = team.unacknowledgedAlerts;
-    unawaited(_sound(alerts.isNotEmpty));
-    if (alerts.isEmpty) return widget.child;
+    var fullScreenMecp = false;
+    try {
+      fullScreenMecp = context.select<AppSettingsService, bool>(
+        (s) => s.settings.mecpMaydayAlerts && s.settings.mecpMaydayFullScreen,
+      );
+    } on ProviderNotFoundException {
+      // Tests that build the host without settings.
+    }
+    final maydays = fullScreenMecp
+        ? MecpFeed.instance.pendingAlarms
+        : const <MecpEvent>[];
+    unawaited(_sound(alerts.isNotEmpty || maydays.isNotEmpty));
+    if (alerts.isEmpty) {
+      if (maydays.isEmpty) return widget.child;
+      return Stack(
+        children: [
+          widget.child,
+          Positioned.fill(child: _MecpAlarm(maydays: maydays)),
+        ],
+      );
+    }
     final a = alerts.first;
     final fix = team.fix;
     final where = a.lat == null
@@ -223,6 +251,83 @@ class _TeamAlertHostState extends State<TeamAlertHost> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The full-screen alarm for an MECP MAYDAY (App Settings: MECP MAYDAY
+/// alerts, full screen).
+class _MecpAlarm extends StatelessWidget {
+  final List<MecpEvent> maydays;
+  const _MecpAlarm({required this.maydays});
+
+  @override
+  Widget build(BuildContext context) {
+    final e = maydays.first;
+    final pos = e.position;
+    return Material(
+      color: const Color(0xF0B71C1C),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Icon(Icons.sos, color: Colors.white, size: 96),
+              const SizedBox(height: 8),
+              Text(
+                e.where == e.sender ? e.sender : '${e.sender} · ${e.where}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 26),
+              ),
+              const SizedBox(height: 16),
+              MecpCard(
+                message: e.message,
+                textColor: Colors.white,
+                fontSize: 18,
+              ),
+              if (maydays.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    context.l10n.mecp_moreMaydays(maydays.length - 1),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                ),
+              const SizedBox(height: 24),
+              if (pos != null)
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: Colors.red.shade900,
+                    padding: const EdgeInsets.all(16),
+                  ),
+                  icon: const Icon(Icons.track_changes),
+                  label: const Text('Acknowledge and track (Bloodhound)'),
+                  onPressed: () {
+                    context.read<TeamService>().houndPoint(
+                      pos.lat,
+                      pos.lon,
+                      'MECP ${e.sender}',
+                    );
+                    MecpFeed.instance.acknowledge(e);
+                  },
+                ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.white),
+                  padding: const EdgeInsets.all(16),
+                ),
+                onPressed: () => MecpFeed.instance.acknowledge(e),
+                child: const Text('Acknowledge'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

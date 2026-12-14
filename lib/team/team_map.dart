@@ -11,10 +11,13 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
+import '../mecp/mecp.dart';
+import '../mecp/mecp_feed.dart';
 import '../vox/image_message_bubble.dart' show voxRgbToUiImage;
 import '../vox/voice_message_bubble.dart';
 import '../vox/voice_service.dart';
 import '../vox/voice_wire.dart';
+import '../widgets/mecp_card.dart';
 import 'map_highlights.dart';
 import 'quick_reply_ui.dart';
 import 'road_directions.dart';
@@ -140,8 +143,9 @@ class TeamMapLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    // Rebuilt when a new point's highlight runs out (or its time changes).
-    listenable: MapHighlights.instance,
+    // Rebuilt when a new point's highlight runs out (or its time changes),
+    // and when an MECP message with a position arrives.
+    listenable: Listenable.merge([MapHighlights.instance, MecpFeed.instance]),
     builder: (context, _) => _layer(context),
   );
 
@@ -371,6 +375,7 @@ class TeamMapLayer extends StatelessWidget {
           ),
       for (final p in shared) _sharedPointMarker(context, p),
       for (final e in tak.entities) _takMarker(context, e),
+      for (final e in MecpFeed.instance.mapped) _mecpMarker(context, e),
       for (final r in team.reports) _reportMarker(context, r),
       for (final c in team.casevacs) _casevacMarker(context, c),
       for (final m in team.markers) _pinMarker(context, team, m),
@@ -883,6 +888,42 @@ class TeamMapLayer extends StatelessWidget {
               ),
             ),
             _label('${e.callsign ?? e.uid} · TAK'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// An MECP message's position (lib/mecp/), in its severity's colour.
+  Marker _mecpMarker(BuildContext context, MecpEvent e) {
+    final (bg, fg) = mecpSeverityColors(e.message.severity);
+    final pos = e.position!;
+    return Marker(
+      point: LatLng(pos.lat, pos.lon),
+      width: 110,
+      height: 56,
+      child: GestureDetector(
+        onTap: () => showMecpSheet(context, e),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: bg,
+                border: Border.all(color: Colors.black87, width: 2),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                e.message.severity == MecpSeverity.mayday
+                    ? Icons.sos
+                    : Icons.campaign,
+                size: 14,
+                color: fg,
+              ),
+            ),
+            _label('${e.sender} · MECP'),
           ],
         ),
       ),

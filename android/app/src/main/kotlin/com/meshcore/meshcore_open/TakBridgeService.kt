@@ -81,6 +81,7 @@ object TakBridgeHub {
     private const val MEDIA_STATE = 110
     private const val MEDIA_CHUNK_OUT = 111
     private const val MEDIA_REGISTERED = 112
+    private const val COT_EVENT = 113
 
     private val main = Handler(Looper.getMainLooper())
     private var channel: MethodChannel? = null
@@ -277,6 +278,11 @@ object TakBridgeHub {
                 putString("sender", a["sender"] as? String)
                 putString("text", a["text"] as? String)
                 putLong("ts", (a["ts"] as? Number)?.toLong() ?: 0L)
+            })
+            // MECP (lib/mecp/) decoded by the app: CoT for ATAK's map.
+            "cotEvent" -> broadcast(COT_EVENT, Bundle().apply {
+                putString("xml", a["xml"] as? String)
+                putString("toast", a["toast"] as? String)
             })
             "teamPayload" -> broadcast(TEAM_PAYLOAD, Bundle().apply {
                 putByteArray("payload", a["payload"] as? ByteArray)

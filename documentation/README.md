@@ -54,7 +54,7 @@ MeshCore Open is an open-source Flutter client for MeshCore LoRa mesh networking
 39. [Alert words](alert-words.md) - Words or phrases that make a channel message count like an @mention: a dark-blue badge, a framed message and a notification even in Mentions only
 40. [Live traffic](live-traffic.md) - Packets the companion hears running across the map along their path, in the analyzer's colours (a toggle on the map and in App Settings)
 41. [App Name and Icon](app-name-and-icon.md) - Contributor reference: every file per platform that holds the shown app name or the icon, identifiers that stay the same, and how to regenerate icons
-42. [MECP emergency messages](mecp.md) - MECP lines in channels and DMs shown decoded (severity, codes in plain language, people, position), and MAYDAY alerts
+42. [MECP emergency messages](mecp.md) - MECP lines in channels and DMs shown decoded, pinned on the map and passed to TAK; MAYDAY alerts; an SOS also sent as MECP
 
 ## App Overview
 

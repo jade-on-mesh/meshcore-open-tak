@@ -46,6 +46,8 @@ public final class BridgeProtocol {
     public static final int MEDIA_STATE = 110;
     public static final int MEDIA_CHUNK_OUT = 111;
     public static final int MEDIA_REGISTERED = 112;
+    /** A CoT event the app built (an MECP message): key "xml", "toast". */
+    public static final int COT_EVENT = 113;
 
     // Bundle keys
     public static final String K_VERSION = "v";
