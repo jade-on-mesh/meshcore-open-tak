@@ -335,9 +335,10 @@ void main() {
         SwitchListTile,
         _l10n.appSettings_showCompressionIndicator,
       );
+      // Steps of 120 px: the switch sits far down App Settings.
       await tester.scrollUntilVisible(
         tileFinder,
-        60,
+        120,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();

@@ -54,8 +54,11 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - id: fv   # the pinned Flutter version, as in check.yml
+        run: echo "v=$(tr -d '[:space:]' < .flutter-version)" >> "$GITHUB_OUTPUT"
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: ${{ steps.fv.outputs.v }}
           channel: stable
           cache: true
       - run: flutter pub get
@@ -100,8 +103,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - id: fv   # the pinned Flutter version, as in check.yml
+        run: echo "v=$(tr -d '[:space:]' < .flutter-version)" >> "$GITHUB_OUTPUT"
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: ${{ steps.fv.outputs.v }}
           channel: stable
           cache: true
       - run: flutter pub get
