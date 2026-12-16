@@ -16,7 +16,8 @@ Under **radio2**:
 
 1. **radio2**: *Off* or *On* (listen and send there). Listen only is a console
    setting (`set radio2 ...,rx`); it selects neither, and *On* makes it send too.
-   A repeater's radio2 page works the same way.
+   A repeater's radio2 page works the same way, and turning it on there also
+   starts from the 250 kHz preset below.
 2. **Sent on radio2**: *Photos & voice* puts photos and voice clips there and
    keeps text on the main mesh. A mix set from the console shows as *Custom*
    and is left alone.
