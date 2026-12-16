@@ -148,10 +148,12 @@ class Radio2Profile {
     this.preamble,
   });
 
+  /// What turning MediaMesh on starts from: the 250 kHz SF7 CR 4/5 preset,
+  /// as on the phone's own radio (MediaMeshSettings.defaults).
   static const defaults = Radio2Profile(
     mode: Radio2Mode.off,
     frequencyMHz: 911.15,
-    bandwidth: LoRaBandwidth.bw125,
+    bandwidth: LoRaBandwidth.bw250,
     spreadingFactor: LoRaSpreadingFactor.sf7,
     codingRate: LoRaCodingRate.cr4_5,
   );
