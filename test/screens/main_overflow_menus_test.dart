@@ -382,6 +382,7 @@ void main() {
           _l10n.contacts_zeroHopAdvert,
           _l10n.contacts_floodAdvert,
           _l10n.contacts_copyAdvertToClipboard,
+          _l10n.contacts_myQrCode,
           _l10n.manualTrace_menuItem,
           '---',
           connectionLabel,
@@ -402,6 +403,8 @@ void main() {
           _menuItemByLabel(_l10n.contacts_copyAdvertToClipboard).enabled,
           connected,
         );
+        // Always enabled: without a radio it says to connect one.
+        expect(_menuItemByLabel(_l10n.contacts_myQrCode).enabled, isTrue);
         expect(_menuItemByLabel(_l10n.manualTrace_menuItem).enabled, connected);
         expect(_menuItemByLabel(connectionLabel).enabled, isTrue);
         expect(_menuItemByLabel(_l10n.settings_title).enabled, isTrue);
