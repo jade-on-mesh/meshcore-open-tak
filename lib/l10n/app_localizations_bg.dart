@@ -2476,6 +2476,19 @@ class AppLocalizationsBg extends AppLocalizations {
   String get contacts_moreOptions => 'Повече възможности';
 
   @override
+  String get contacts_myQrCode => 'My QR code';
+
+  @override
+  String get contacts_myQrCodeSubtitle =>
+      'Show your contact for someone to scan in person';
+
+  @override
+  String get contacts_myQrInstructions => 'Scan this to add me as a contact.';
+
+  @override
+  String get contacts_myQrNoRadio => 'Connect your radio to show its QR code.';
+
+  @override
   String get contacts_searchOpen => 'Търсене на контакти';
 
   @override

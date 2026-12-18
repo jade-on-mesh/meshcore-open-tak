@@ -14,6 +14,7 @@ import '../utils/app_logger.dart';
 import '../utils/contact_qr.dart';
 import '../utils/radio_guard.dart';
 import '../widgets/adaptive_app_bar_title.dart';
+import '../widgets/contact_share_qr.dart';
 import '../widgets/mesh_nav_tile.dart';
 import '../widgets/mesh_ui.dart';
 import 'contact_qr_scanner_screen.dart';
@@ -311,6 +312,15 @@ class _AddContactScreenState extends State<AddContactScreen> {
                   icon: Icons.qr_code_scanner,
                   title: l10n.contacts_scanQrCode,
                   onTap: _isBusy ? null : _scanQrCode,
+                ),
+              ),
+              MeshCard(
+                padding: EdgeInsets.zero,
+                child: MeshNavTile(
+                  icon: Icons.qr_code_2,
+                  title: l10n.contacts_myQrCode,
+                  subtitle: l10n.contacts_myQrCodeSubtitle,
+                  onTap: () => showMyContactQr(context),
                 ),
               ),
             ],
