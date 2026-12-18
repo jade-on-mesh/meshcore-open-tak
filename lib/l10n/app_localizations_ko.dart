@@ -2370,6 +2370,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get contacts_moreOptions => '더 많은 옵션';
 
   @override
+  String get contacts_myQrCode => 'My QR code';
+
+  @override
+  String get contacts_myQrCodeSubtitle => 'Show your contact for someone to scan in person';
+
+  @override
+  String get contacts_myQrInstructions => 'Scan this to add me as a contact.';
+
+  @override
+  String get contacts_myQrNoRadio => 'Connect your radio to show its QR code.';
+
+  @override
   String get contacts_searchOpen => '연락처 검색';
 
   @override

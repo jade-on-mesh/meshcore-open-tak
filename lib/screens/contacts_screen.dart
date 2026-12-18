@@ -464,6 +464,13 @@ class _ContactsScreenState extends State<ContactsScreen> {
                   onTap: () => _contactExport(Uint8List.fromList([])),
                 ),
                 PopupMenuItem(
+                  child: MeshMenuItemRow(
+                    icon: Icons.qr_code_2,
+                    label: menuContext.l10n.contacts_myQrCode,
+                  ),
+                  onTap: () => showMyContactQr(context),
+                ),
+                PopupMenuItem(
                   enabled: !readOnly,
                   child: MeshMenuItemRow(
                     icon: Icons.radar,

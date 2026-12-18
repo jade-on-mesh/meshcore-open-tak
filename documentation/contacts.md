@@ -124,6 +124,7 @@ Open **Add Contact** from the Contacts overflow menu or the person-add floating 
   On web, if the browser refuses clipboard access, a message asks you to allow it in the browser and try again.
 - **Add from Discovered Contacts**: Opens the Discovered Contacts screen.
 - **Scan QR Code**: Opens the QR scanner.
+- **My QR code**: Shows your own radio's contact card as a QR code for someone to scan in person (this app, the official app, or a standalone with **Play by sound**). Also in the Contacts screen's ⋮ menu.
 
 ### Import from Discovered Contacts
 Overflow menu → "Discovered Contacts". Shows nodes heard passively that haven't been added yet. Tap to immediately import (no confirmation dialog), or long-press for more options (Copy URI, Delete). The Discovery screen has its own search bar, type filters (Users, Repeaters, Rooms), and sort options (Last Seen, A-Z). Its overflow menu has **Export discovered contacts**, **Import discovered contacts**, and "Delete All".

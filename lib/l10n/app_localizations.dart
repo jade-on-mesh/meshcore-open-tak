@@ -4291,6 +4291,30 @@ abstract class AppLocalizations {
   /// **'More options'**
   String get contacts_moreOptions;
 
+  /// No description provided for @contacts_myQrCode.
+  ///
+  /// In en, this message translates to:
+  /// **'My QR code'**
+  String get contacts_myQrCode;
+
+  /// No description provided for @contacts_myQrCodeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show your contact for someone to scan in person'**
+  String get contacts_myQrCodeSubtitle;
+
+  /// No description provided for @contacts_myQrInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan this to add me as a contact.'**
+  String get contacts_myQrInstructions;
+
+  /// No description provided for @contacts_myQrNoRadio.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect your radio to show its QR code.'**
+  String get contacts_myQrNoRadio;
+
   /// No description provided for @contacts_searchOpen.
   ///
   /// In en, this message translates to:
