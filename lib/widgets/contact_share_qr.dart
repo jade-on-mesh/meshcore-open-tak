@@ -36,7 +36,11 @@ String contactCardLink(String name, String publicKeyHex, int type) {
 String? myContactShareLink(MeshCoreConnector connector) {
   final key = connector.selfPublicKey;
   if (key == null || key.length != 32) return null;
-  return contactCardLink(connector.selfName ?? '', connector.selfPublicKeyHex, 1);
+  return contactCardLink(
+    connector.selfName ?? '',
+    connector.selfPublicKeyHex,
+    1,
+  );
 }
 
 /// Shows [contact] as a QR code, with "Play by sound" beneath it for a

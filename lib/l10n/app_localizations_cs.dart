@@ -2468,7 +2468,8 @@ class AppLocalizationsCs extends AppLocalizations {
   String get contacts_myQrCode => 'My QR code';
 
   @override
-  String get contacts_myQrCodeSubtitle => 'Show your contact for someone to scan in person';
+  String get contacts_myQrCodeSubtitle =>
+      'Show your contact for someone to scan in person';
 
   @override
   String get contacts_myQrInstructions => 'Scan this to add me as a contact.';
