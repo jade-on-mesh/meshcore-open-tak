@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter/services.dart';
@@ -436,7 +438,8 @@ class _BleDebugLogScreenState extends State<BleDebugLogScreen> {
       if (hasFeature1) reader.skipBytes(2);
       if (hasFeature2) reader.skipBytes(2);
       if (hasName) {
-        name = reader.readCStringGreedy(maxNameSize);
+        // The name runs to the end of the packet, up to 32 bytes: a shorter one isn't padded.
+        name = reader.readCStringGreedy(min(maxNameSize, reader.remaining));
       }
       final namePart = (name != null && name.isNotEmpty) ? ' name="$name"' : '';
       final locPart = (lat != null && lon != null)
