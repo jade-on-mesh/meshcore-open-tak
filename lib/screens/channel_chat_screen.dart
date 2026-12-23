@@ -5682,7 +5682,9 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
           turnsOn
               ? '${dialogContext.l10n.messageFilter_filterSenderConfirm(senderName)}\n\n'
                     '${dialogContext.l10n.messageFilter_filterSenderTurnsOn}'
-              : dialogContext.l10n.messageFilter_filterSenderConfirm(senderName),
+              : dialogContext.l10n.messageFilter_filterSenderConfirm(
+                  senderName,
+                ),
         ),
         actions: [
           TextButton(
