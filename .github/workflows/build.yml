@@ -315,6 +315,23 @@ jobs:
           echo "VERSION=${upstream}-tak" >> "$GITHUB_ENV"
           echo "NUMERIC_VERSION=$upstream" >> "$GITHUB_ENV"
           echo "BUILD=$build" >> "$GITHUB_ENV"
+      - name: Check the native assets are packaged
+        shell: pwsh
+        run: |
+          # Every DLL the app's native-asset manifest names must sit next to the exe, or the app
+          # never shows its window (sqlite3.dll, #312).
+          $ErrorActionPreference = "Stop"
+          $rel = "build/windows/x64/runner/Release"
+          $m = Get-Content "$rel/data/flutter_assets/NativeAssetsManifest.json" -Raw | ConvertFrom-Json
+          $missing = @()
+          foreach ($target in $m.'native-assets'.PSObject.Properties) {
+            foreach ($a in $target.Value.PSObject.Properties) {
+              $kind, $file = $a.Value
+              if ($kind -eq "absolute" -and -not (Test-Path (Join-Path $rel $file))) { $missing += $file }
+            }
+          }
+          if ($missing.Count -gt 0) { Write-Error ("Native assets missing from the package: " + ($missing -join ", ")) }
+          Write-Host "All native assets packaged."
       - name: Package (zip and installer)
         shell: pwsh
         run: |
