@@ -11820,6 +11820,10 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get messageFilter_filterSenderTurnsOn =>
+      'The message filter is off for this channel. This turns it on.';
+
+  @override
   String get messageFilter_filterLikeThis => '이와 비슷한 메시지 필터링…';
 
   @override

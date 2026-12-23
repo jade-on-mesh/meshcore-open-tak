@@ -20210,6 +20210,12 @@ abstract class AppLocalizations {
   /// **'Hide all messages from \"{name}\"?'**
   String messageFilter_filterSenderConfirm(String name);
 
+  /// No description provided for @messageFilter_filterSenderTurnsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'The message filter is off for this channel. This turns it on.'**
+  String get messageFilter_filterSenderTurnsOn;
+
   /// Message filter: Filter messages like this…
   ///
   /// In en, this message translates to:

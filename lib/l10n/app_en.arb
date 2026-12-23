@@ -6211,6 +6211,7 @@
       }
     }
   },
+  "messageFilter_filterSenderTurnsOn": "The message filter is off for this channel. This turns it on.",
   "messageFilter_filterLikeThis": "Filter messages like this…",
   "@messageFilter_filterLikeThis": {
     "description": "Message filter: Filter messages like this…"
