@@ -67,10 +67,10 @@ Long-press (or right-click) an incoming channel message:
 |---|---|
 | **Mark as spam** | Hides the message now and teaches the automatic filter ("Marked as spam"). |
 | **Not spam** | Shown instead of Mark as spam on a filtered message. Shows it again, stops the same text being caught as a repeat in this channel while the app is running, and teaches the filter ("Marked as not spam"). |
-| **Filter this sender** | After a confirmation ("Hide all messages from ...?"), adds a Sender name rule with the Exact match for that name. |
+| **Filter this sender** | After a confirmation ("Hide all messages from ...?"), adds a Sender name rule with the Exact match for that name. Also there by long-pressing (or right-clicking) the sender's avatar. |
 | **Filter messages like this…** | Opens the rule editor with the message text filled in, so you can shorten it to the key phrase and choose how to match. |
 
-These actions are not offered on your own messages, on GIFs or location pins, or in channels where filtering is off.
+These actions are not offered on your own messages or on GIFs or location pins. In a channel where filtering is off, only **Filter this sender** is offered: its confirmation says the filter is off here, and confirming turns it on for the channel, since a rule does nothing otherwise.
 
 ## Your rules
 

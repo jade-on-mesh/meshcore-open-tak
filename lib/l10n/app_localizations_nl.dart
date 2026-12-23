@@ -12181,6 +12181,9 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get messageFilter_filterSenderTurnsOn => 'The message filter is off for this channel. This turns it on.';
+
+  @override
   String get messageFilter_filterLikeThis => 'Berichten zoals dit filteren…';
 
   @override

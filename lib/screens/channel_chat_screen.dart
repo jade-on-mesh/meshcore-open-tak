@@ -2333,7 +2333,22 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
             children: [
               if (!layoutOutgoing && (!log || look.logAvatars)) ...[
                 if (showAvatar)
-                  _buildAvatar(message.senderName, textScale, size: avatarSize)
+                  // Hold (or right-click) a sender's avatar to filter them (#313).
+                  GestureDetector(
+                    onLongPress: _canFilterSender(message)
+                        ? () => _filterSender(message.senderName)
+                        : null,
+                    onSecondaryTapUp:
+                        PlatformInfo.usesDesktopInput &&
+                            _canFilterSender(message)
+                        ? (_) => _filterSender(message.senderName)
+                        : null,
+                    child: _buildAvatar(
+                      message.senderName,
+                      textScale,
+                      size: avatarSize,
+                    ),
+                  )
                 else
                   SizedBox(width: avatarSize),
                 SizedBox(width: avatarGap),
@@ -5268,6 +5283,19 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
                   );
                 },
               ),
+              // Filter sender is offered even while the filter is off for this
+              // channel: it turns the filter on (#313).
+              if (!showFilterActions && _canFilterSender(message)) ...[
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.person_off_outlined),
+                  title: Text(context.l10n.messageFilter_filterSender),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _filterSender(message.senderName);
+                  },
+                ),
+              ],
               if (showFilterActions) ...[
                 const Divider(height: 1),
                 if (message.isFiltered)
@@ -5633,15 +5661,28 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
     );
   }
 
+  /// Someone else's channel message with a sender name: one that can be
+  /// filtered by sender.
+  bool _canFilterSender(ChannelMessage message) =>
+      !message.isOutgoing &&
+      _messageFilter != null &&
+      message.senderName.trim().isNotEmpty &&
+      !MessageFilterText.isStructuredPayload(message.text);
+
   Future<void> _filterSender(String senderName) async {
     final filter = _messageFilter;
     if (filter == null) return;
+    final channelId = _messageFilterChannelId;
+    final turnsOn = !filter.isChannelFiltered(channelId);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(dialogContext.l10n.messageFilter_filterSender),
         content: Text(
-          dialogContext.l10n.messageFilter_filterSenderConfirm(senderName),
+          turnsOn
+              ? '${dialogContext.l10n.messageFilter_filterSenderConfirm(senderName)}\n\n'
+                    '${dialogContext.l10n.messageFilter_filterSenderTurnsOn}'
+              : dialogContext.l10n.messageFilter_filterSenderConfirm(senderName),
         ),
         actions: [
           TextButton(
@@ -5664,6 +5705,14 @@ class _ChannelChatScreenState extends State<ChannelChatScreen>
         match: FilterRuleMatch.exact,
       ),
     );
+    // A rule does nothing while the filter is off here: turn it on for this
+    // channel, as the dialog said.
+    if (turnsOn) {
+      if (!filter.settings.enabled) {
+        await filter.updateSettings(filter.settings.copyWith(enabled: true));
+      }
+      await filter.setChannelExcluded(channelId, false);
+    }
     if (!mounted) return;
     showDismissibleSnackBar(
       context,
